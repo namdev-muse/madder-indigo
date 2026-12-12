@@ -1,4 +1,4 @@
-// Madder & Indigo v0.1.0 — a dyehouse pattern puzzle (Canvas 2D).
+// Madder & Indigo v0.2.0 — a dyehouse pattern puzzle (Canvas 2D).
 // Wax the panels that must resist, dip the cloth in indigo / madder /
 // saffron vats, strip the wax, and match the order card exactly
 // before the turns run out. Sim lives in physics.js (pure, solver-
@@ -492,11 +492,18 @@ function drawOrderCard(t) {
     ctx.font = `italic ${15.5 * s}px Georgia, serif`;
     wrapText(lv.hint, card.w / 2, stripY + stripH + 62 * s, card.w - 40 * s, 21 * s, 3);
   }
-  // Sealed depth-system chips (M4 opens these pages).
-  const chips = ['? dye stock', '? mordant', '? market day'];
+  // Sealed depth-system chips (M4 opens these pages): the seed
+  // figures for this order — stock dips (indigo·madder·saffron),
+  // panels a mordant bath would fix, market-day deadline turn.
+  const seed = lv.seed;
+  const chips = seed ? [
+    `? stock ${seed.stock.indigo}·${seed.stock.madder}·${seed.stock.saffron}`,
+    `? fix ×${seed.fix}`,
+    `? market ≤${seed.market}`,
+  ] : ['? dye stock', '? mordant', '? market day'];
   const chipY = card.h - 40 * s;
   const chipW = (card.w - 48 * s) / 3;
-  ctx.font = `${13 * s}px Georgia, serif`;
+  ctx.font = `${11.5 * s}px Georgia, serif`;
   chips.forEach((label, i) => {
     const x = 16 * s + i * (chipW + 8 * s);
     ctx.fillStyle = 'rgba(110,79,51,0.16)';
@@ -813,7 +820,7 @@ function updateMenuBest() {
   const done = LEVELS.filter((lv) => save.best[lv.id]).length;
   $('menu-best').textContent = done
     ? `${done} of ${LEVELS.length} orders delivered · ${effectiveUnlocked()} open in the book`
-    : 'Three commissions wait in the order book.';
+    : 'Twelve commissions wait in the order book.';
   $('btn-play').textContent = done ? 'Back to the vats' : 'Take up the wax pot';
 }
 function buildOrderGrid() {
@@ -834,7 +841,8 @@ function buildOrderGrid() {
       `<span class="oc-strip">${strip}</span>` +
       `<span class="oc-meta">${lv.panels} panels · par ${lv.par} · budget ${lv.budget}` +
       (best ? ` · <span class="oc-best">best ${best.score} · rank ${best.rank}</span>` : '') +
-      `</span>`;
+      `</span>` +
+      (lv.seed ? `<span class="oc-seed">sealed: stock ${lv.seed.stock.indigo}·${lv.seed.stock.madder}·${lv.seed.stock.saffron} · fix ×${lv.seed.fix} · market ≤${lv.seed.market}</span>` : '');
     btn.addEventListener('click', () => { ensureAudio(); sfx.click(); startLevel(idx); });
     grid.appendChild(btn);
   });

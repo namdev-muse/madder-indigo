@@ -1,4 +1,4 @@
-// Madder & Indigo v0.1.0 — pure deterministic dyehouse sim.
+// Madder & Indigo v0.2.0 — pure deterministic dyehouse sim.
 // No DOM, no canvas, no Math.random: cloth panels, resist wax, dye
 // vats, turn budgets, scoring and an exact BFS solver live here so
 // smoke/bot tests can certify every order without a browser.
@@ -14,7 +14,7 @@
 // Win: every panel colour exactly matches the order card within the
 // turn budget. Denials are named, free, and change nothing.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const VATS = ['indigo', 'madder', 'saffron'];
 export const PIGMENT_BIT = { indigo: 1, madder: 2, saffron: 4 };
@@ -39,27 +39,94 @@ export const PALETTE = {
   timber: '#6e4f33', plaster: '#e6d7b8', ink: '#33261a',
 };
 
-// --- Orders (M1: three teaching commissions) ---------------------------
+// --- Orders (M2: twelve commissions, par staircase 5..16) ------------
 // target: pigment mask per panel. par is solver-certified (asserted in
-// tests, never trusted from a formula); budget = par + small slack.
-// Depth-system fields (stock / mordant / deadline) are defined and
-// unit-tested here from M1 but no M1 order enables them — the UI shows
-// them as sealed "?" order-card chips until M4.
+// tests, never trusted from a formula); budget = par + 2.
+// M1's teaching trio (pars 5/9/15) was re-tuned honestly for M2: a
+// 15-par sampler as order 3 left no room to rise, so the curve now
+// climbs one turn per order — order 2's plum cloth is gentler, the
+// saffron vat arrives at order 3, green/walnut at order 4, and the
+// sampler identity returns as order 11. Every cloth is symmetric
+// (a folded, dipped strip reads that way) with its own motif.
+// Depth-system SEEDS (M4 unlocks them; nothing binds yet):
+//   seed.stock  — dips per vat on a solver par route: exactly enough,
+//                 so one wasteful dip would run a vat dry at M4.
+//   seed.fix    — dyed panels a mordant bath would have to fix.
+//   seed.market — market-day deadline turn (par + 1, tighter than the
+//                 budget's par + 2 slack).
+// The order card shows the seed figures on its sealed "?" chips.
 export const LEVELS = [
   {
     id: 1, name: 'First Stripes', customer: 'Widow Hart’s table runner',
     panels: 7, target: [0, 1, 0, 1, 0, 1, 0], par: 5, budget: 7,
     hint: 'Wax resists the dye. Protect the cream, then dip Indigo (Q).',
+    seed: { stock: { indigo: 1, madder: 0, saffron: 0 }, fix: 3, market: 6 },
   },
   {
-    id: 2, name: 'Plum for the Fair', customer: 'A fair-day sash, plum at the heart',
-    panels: 6, target: [1, 2, 3, 0, 1, 2], par: 9, budget: 11,
-    hint: 'Plum is indigo over madder. The cream panel must never touch a vat.',
+    id: 2, name: 'Plum for the Fair', customer: 'A fair-day sash with a cream heart',
+    panels: 6, target: [1, 3, 0, 0, 3, 1], par: 6, budget: 8,
+    hint: 'Plum is indigo over madder. The cream heart must never touch a vat.',
+    seed: { stock: { indigo: 1, madder: 1, saffron: 0 }, fix: 4, market: 7 },
   },
   {
-    id: 3, name: 'The Dyer’s Sampler', customer: 'Every vat on one cloth, for the shop window',
-    panels: 7, target: [5, 6, 3, 0, 1, 2, 4], par: 15, budget: 17,
-    hint: 'Green, orange and plum each want two vats — mind what stays waxed.',
+    id: 3, name: 'The Saffron Steps', customer: 'A hearth cloth, warm at the centre',
+    panels: 6, target: [2, 4, 6, 6, 4, 2], par: 7, budget: 9,
+    hint: 'Saffron over madder makes orange. Strip (Space) clears every waxed panel at once.',
+    seed: { stock: { indigo: 0, madder: 1, saffron: 1 }, fix: 6, market: 8 },
+  },
+  {
+    id: 4, name: 'The Green Heart', customer: 'A christening cloth, green at the heart',
+    panels: 7, target: [0, 0, 7, 5, 7, 0, 0], par: 8, budget: 10,
+    hint: 'Green is indigo with saffron; walnut takes all three vats.',
+    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 3, market: 9 },
+  },
+  {
+    id: 5, name: 'Harvest Band', customer: 'A harvest-supper runner, gold at the edges',
+    panels: 7, target: [4, 4, 5, 7, 5, 4, 4], par: 9, budget: 11,
+    hint: 'Every vat earns its keep here — the walnut centre takes all three.',
+    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 7, market: 10 },
+  },
+  {
+    id: 6, name: 'The Market Awning', customer: 'An awning strip for the market stall',
+    panels: 7, target: [6, 5, 7, 0, 7, 5, 6], par: 10, budget: 12,
+    hint: 'One cream panel in a busy cloth — guard it from the first dip.',
+    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 6, market: 11 },
+  },
+  {
+    id: 7, name: 'Ember & Indigo', customer: 'A fireside hanging with one indigo heart',
+    panels: 7, target: [6, 4, 6, 1, 6, 4, 6], par: 11, budget: 13,
+    hint: 'Orange panels want madder and saffron — never indigo.',
+    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 7, market: 12 },
+  },
+  {
+    id: 8, name: 'The Overdye Waltz', customer: 'Dance-hall bunting, no plain panels',
+    panels: 7, target: [3, 5, 6, 5, 6, 5, 3], par: 12, budget: 14,
+    hint: 'Every panel is two pigments deep. Stripping wax beats scraping panel by panel.',
+    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 7, market: 13 },
+  },
+  {
+    id: 9, name: 'Garland for the Fair', customer: 'A garland cloth for the fair-day pole',
+    panels: 7, target: [1, 3, 4, 5, 4, 3, 1], par: 13, budget: 15,
+    hint: 'Indigo at the edges, green at the heart — mind which layers each panel carries.',
+    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 7, market: 14 },
+  },
+  {
+    id: 10, name: 'Crossed Threads', customer: 'A wedding cloth, plum crossed with saffron',
+    panels: 7, target: [3, 4, 1, 2, 1, 4, 3], par: 14, budget: 16,
+    hint: 'The single-pigment panels are the strict ones: one vat only, ever.',
+    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 7, market: 15 },
+  },
+  {
+    id: 11, name: 'The Dyer’s Sampler', customer: 'Every vat on one cloth, for the shop window',
+    panels: 7, target: [1, 4, 5, 2, 5, 4, 1], par: 15, budget: 17,
+    hint: 'Green wants two vats; the madder heart wants only one.',
+    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 7, market: 16 },
+  },
+  {
+    id: 12, name: 'Madder & Indigo', customer: 'The guildhall banner — the master’s own cloth',
+    panels: 7, target: [2, 1, 4, 6, 4, 1, 2], par: 16, budget: 18,
+    hint: 'The master cloth. Every panel has exactly one right history.',
+    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 7, market: 17 },
   },
 ];
 

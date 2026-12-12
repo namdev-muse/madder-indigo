@@ -9,16 +9,16 @@ indigo with saffron is green, madder with saffron is orange, and all
 three make walnut. Pigment never comes out, so the order you dip in
 — and what stays waxed — is the whole craft.
 
-**Status: v0.1.0 (M1 core), built locally, not yet live.** Three
-teaching orders (First Stripes, Plum for the Fair, The Dyer's
-Sampler). The repository and GitHub Pages site are planned at
-`namdev-muse/madder-indigo` / https://namdev-muse.github.io/madder-indigo/
-— that link will not work until the first milestone run creates the
-repo and uploads this tree.
+**Status: v0.2.0 (M2 level craft), live at
+https://namdev-muse.github.io/madder-indigo/** — twelve commissions
+in the order book, from First Stripes (par 5) to the guildhall
+banner Madder & Indigo (par 16). Repository:
+`namdev-muse/madder-indigo`.
 
 ![Menu over the live dyehouse](docs/screenshots/menu-1280x720.png)
 ![Dyeing order 1: cream panels waxed, indigo vat waiting](docs/screenshots/gameplay-1280x720.png)
-![Order 3, The Dyer's Sampler, two vats in](docs/screenshots/order3-sampler-1280x720.png)
+![The twelve-order book](docs/screenshots/order-book-1280x720.png)
+![Order 12, the master cloth, deep into the route](docs/screenshots/order12-master-1280x720.png)
 
 ## How to play
 
@@ -36,12 +36,21 @@ repo and uploads this tree.
 
 The card shows the pattern the customer wants — which panels to wax
 and in what order to dip is never shown. Pars are certified by an
-exact BFS solver over the public game state (orders 1–3: par 5, 9,
-15; budgets 7, 11, 17), and random / one-strategy bots are asserted
-to fail every order.
+exact BFS solver over the public game state: pars climb one turn
+per order, 5 → 16, budgets par + 2. Random-act (0/500 seeded
+trials), always-dip, always-wax, always-strip, dip-one-vat and
+no-input bots are asserted to fail every one of the twelve orders.
+Each cloth is symmetric with its own motif; the saffron vat arrives
+at order 3, green and walnut at order 4, and no panel pattern
+repeats.
 
 Sealed pages in the order book — dye stock, mordant, market day —
-are defined and unit-tested in the sim and open in later orders (M4).
+are defined and unit-tested in the sim and open in later orders
+(M4). Each order card already shows its seed figures on the sealed
+chips: the stock dips each vat will hold (exactly a par route's
+dips, so one wasteful dip would run a vat dry), the panels a
+mordant bath will have to fix, and the market-day turn the
+commission will have to finish by.
 
 ## Tech
 
