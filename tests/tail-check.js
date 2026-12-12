@@ -1,4 +1,4 @@
-// Madder & Indigo v0.1.0 — tail check: deep links, settings
+// Madder & Indigo v0.2.0 — tail check: deep links, settings
 // persistence across reload, mute, and framing/overflow at
 // 1280x720 / 2560x1080 / 1080x2340 (no clipped HUD or controls,
 // cloth + order card + vats inside the viewport).
@@ -64,7 +64,7 @@ await framing(1080, 2340, '1080x2340');
     await game.goto('?unlock=1');
     let inf = await page.evaluate(() => window.__madder.info());
     check('?unlock=1 opens every order from the menu',
-      inf.screen === 'menu' && inf.unlocked === 3);
+      inf.screen === 'menu' && inf.unlocked === 12);
     await page.click('#btn-orders');
     await page.waitForTimeout(350);
     check('no sealed cards under ?unlock=1',

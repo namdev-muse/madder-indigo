@@ -1,4 +1,4 @@
-// Madder & Indigo v0.1.0 — headless render check: showpiece menu over
+// Madder & Indigo v0.2.0 — headless render check: showpiece menu over
 // the live dyehouse, order book / how-to / settings screens, a full
 // solver playthrough of order 1 through public inputs at par, named
 // denials with visible toast, keyboard play, canvas clicks, pause /
@@ -17,7 +17,7 @@ try {
   await game.goto();
   let inf = await info();
   check('menu screen over live dyehouse', inf.screen === 'menu', JSON.stringify(inf));
-  check('version is 0.1.0', inf.version === '0.1.0');
+  check('version is 0.2.0', inf.version === '0.2.0');
   const menuText = await page.locator('#menu').innerText();
   check('menu title is MADDER & INDIGO', /MADDER/.test(menuText) && /INDIGO/.test(menuText));
   check('primary action is Take up the wax pot',
@@ -29,13 +29,19 @@ try {
         el.getBoundingClientRect().bottom <= window.innerHeight;
     }));
 
-  // Order book: 3 cards, later orders sealed before unlock.
+  // Order book: 12 cards, later orders sealed before unlock.
   await page.click('#btn-orders');
   await page.waitForTimeout(350);
   check('order book opens', (await info()).screen === 'orders');
-  check('3 order cards', await page.locator('.order-card').count() === 3);
-  check('orders 2-3 sealed before unlock',
-    await page.locator('.order-card:disabled').count() === 2);
+  check('12 order cards', await page.locator('.order-card').count() === 12);
+  check('orders 2-12 sealed before unlock',
+    await page.locator('.order-card:disabled').count() === 11);
+  check('order book fits 720p without scrolling (12 cards, 4 across)',
+    await page.evaluate(() => {
+      const el = document.querySelector('.panel.book');
+      return el.scrollHeight <= el.clientHeight + 2 &&
+        el.getBoundingClientRect().bottom <= window.innerHeight;
+    }));
   await page.click('#btn-orders-back');
   await page.waitForTimeout(300);
 
@@ -127,14 +133,14 @@ try {
   await page.evaluate((acts) => { for (const a of acts) window.__madder.act(a); }, route2);
   await page.waitForTimeout(400);
   inf = await info();
-  check('order 2 solver route wins at par 9 through public inputs',
+  check('order 2 solver route wins at par 6 through public inputs',
     inf.status === 'won' && inf.turns === LEVELS[1].par, JSON.stringify(inf));
 
   // Pause / restart / fail path on order 3 via deep link.
   await game.goto('?level=3&unlock=1');
   inf = await info();
   check('deep link ?level=3&unlock=1 starts order 3, all unlocked',
-    inf.level === 3 && inf.unlocked === 3 && inf.screen === 'playing');
+    inf.level === 3 && inf.unlocked === 12 && inf.screen === 'playing');
   await page.keyboard.press('p');
   await page.waitForTimeout(300);
   check('P pauses', (await info()).screen === 'pause');

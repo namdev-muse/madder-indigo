@@ -1,7 +1,7 @@
-// Madder & Indigo v0.1.0 — capture the README / scorecard evidence
-// set into docs/screenshots/: menu over the live dyehouse, active
-// play at three sizes, order 2 plum, order 3 sampler, a dip motion
-// pair, complete and game-over states.
+// Madder & Indigo v0.2.0 — capture the README / scorecard evidence
+// set into docs/screenshots/: menu over the live dyehouse, the
+// 12-order book, active play at three sizes, order 2 plum, order 12
+// master cloth, a dip motion pair, complete and game-over states.
 // Run: node tests/screenshots.js
 import path from 'node:path';
 import { launchGame, makeChecker, GAME_DIR } from './browser-harness.js';
@@ -22,6 +22,11 @@ async function snap(game, name) {
     await game.goto();
     await page.waitForTimeout(1600);
     await snap(game, 'menu-1280x720.png');
+    await page.click('#btn-orders');
+    await page.waitForTimeout(600);
+    await snap(game, 'order-book-1280x720.png');
+    await page.click('#btn-orders-back');
+    await page.waitForTimeout(400);
 
     // Active play, order 1 mid-dye: cream waxed, about to dip.
     await page.click('#btn-play');
@@ -52,15 +57,15 @@ async function snap(game, name) {
     await page.waitForTimeout(900);
     await snap(game, 'order2-plum-1280x720.png');
 
-    // Order 3 sampler, two vats in.
-    await game.goto('?level=3&unlock=1');
+    // Order 12 master cloth, deep into the route (late-game state).
+    await game.goto('?level=12&unlock=1');
     await page.waitForTimeout(600);
-    const route3 = solveLevel(LEVELS[2]).actions;
+    const route12 = solveLevel(LEVELS[11]).actions;
     await page.evaluate((acts) => {
       for (const a of acts) window.__madder.act(a);
-    }, route3.slice(0, 10));
+    }, route12.slice(0, 12));
     await page.waitForTimeout(900);
-    await snap(game, 'order3-sampler-1280x720.png');
+    await snap(game, 'order12-master-1280x720.png');
 
     // Fail state: budget burned.
     await game.goto('?level=1&unlock=1');
@@ -82,12 +87,12 @@ for (const [w, h, label] of [[2560, 1080, '2560x1080'], [1080, 2340, '1080x2340'
   const game = await launchGame({ width: w, height: h });
   const { page } = game;
   try {
-    await game.goto('?level=3&unlock=1');
+    await game.goto('?level=12&unlock=1');
     await page.waitForTimeout(700);
-    const route3 = solveLevel(LEVELS[2]).actions;
+    const route12 = solveLevel(LEVELS[11]).actions;
     await page.evaluate((acts) => {
       for (const a of acts) window.__madder.act(a);
-    }, route3.slice(0, 10));
+    }, route12.slice(0, 12));
     await page.waitForTimeout(900);
     await snap(game, `gameplay-${label}.png`);
     await game.goto();

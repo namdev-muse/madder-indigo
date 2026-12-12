@@ -1,4 +1,4 @@
-// Madder & Indigo v0.1.0 — smoke tests for the pure sim (physics.js).
+// Madder & Indigo v0.2.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, VATS, PIGMENT_BIT, COLOUR_NAME, LEVELS, levelById,
@@ -13,7 +13,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Madder & Indigo ' + VERSION);
-check('version is 0.1.0', VERSION === '0.1.0', VERSION);
+check('version is 0.2.0', VERSION === '0.2.0', VERSION);
 check('vats are indigo/madder/saffron', VATS.join(',') === 'indigo,madder,saffron');
 check('pigment bits are 1/2/4',
   PIGMENT_BIT.indigo === 1 && PIGMENT_BIT.madder === 2 && PIGMENT_BIT.saffron === 4);
@@ -24,7 +24,10 @@ check('colour names cover all 8 masks',
   COLOUR_NAME.join(','));
 
 // --- Order data sanity ---------------------------------------------------
-check('3 M1 orders defined', LEVELS.length === 3);
+check('12 orders defined (M2 level craft)', LEVELS.length === 12);
+check('par staircase strictly increasing 5..16 from order 1 (re-tuned M1 curve)',
+  LEVELS.every((lv, i) => lv.par === 5 + i),
+  LEVELS.map((l) => l.par).join(','));
 check('order names are unique',
   new Set(LEVELS.map((l) => l.name)).size === LEVELS.length);
 for (const lv of LEVELS) {
@@ -33,16 +36,30 @@ for (const lv of LEVELS) {
   check(`order ${lv.id}: budget is par+1..par+2`,
     lv.budget - lv.par >= 1 && lv.budget - lv.par <= 2,
     `par ${lv.par} budget ${lv.budget}`);
-  check(`order ${lv.id}: no depth system enabled at M1 (sealed chips)`,
+  check(`order ${lv.id}: no depth system enabled yet (sealed seed chips)`,
     !lv.stock && !lv.mordant && lv.deadline == null);
+  check(`order ${lv.id}: seed figures planted (stock/fix/market)`,
+    lv.seed && lv.seed.market === lv.par + 1 &&
+    lv.seed.fix === lv.target.filter((c) => c !== 0).length &&
+    ['indigo', 'madder', 'saffron'].every((v) => Number.isInteger(lv.seed.stock[v])),
+    JSON.stringify(lv.seed));
 }
 check('order 1 teaches one pigment with cream stripes',
   LEVELS[0].target.every((c) => c === 0 || c === 1) &&
   LEVELS[0].target.includes(0) && LEVELS[0].target.includes(1));
-check('order 2 has plum overlap + undyed + both single pigments',
-  [0, 1, 2, 3].every((c) => LEVELS[1].target.includes(c)));
-check('order 3 has green/orange/plum/undyed + all three singles',
-  [0, 1, 2, 3, 4, 5, 6].every((c) => LEVELS[2].target.includes(c)));
+check('order 2 has plum overlap + cream heart + indigo',
+  [0, 1, 3].every((c) => LEVELS[1].target.includes(c)));
+check('order 3 introduces the saffron vat (madder/saffron/orange)',
+  [2, 4, 6].every((c) => LEVELS[2].target.includes(c)) &&
+  !LEVELS[2].target.some((c) => c & 1));
+check('order 4 introduces green + walnut',
+  LEVELS[3].target.includes(5) && LEVELS[3].target.includes(7));
+check('order 11 is the sampler (indigo/saffron/green/madder)',
+  [1, 4, 5, 2].every((c) => LEVELS[10].target.includes(c)));
+check('every cloth is symmetric (folded-strip motif)',
+  LEVELS.every((lv) => lv.target.every((c, i) => c === lv.target[lv.panels - 1 - i])));
+check('every order has its own pattern identity',
+  new Set(LEVELS.map((l) => l.target.join(','))).size === LEVELS.length);
 
 // --- Core verb: wax / dip / strip ---------------------------------------
 {
@@ -162,6 +179,9 @@ for (const lv of LEVELS) {
   }
   check(`order ${lv.id} solver route replays through public inputs to a win at par`,
     allOk && s.status === 'won' && s.turns === lv.par);
+  check(`order ${lv.id} seed stock = dips on a par route (one wasteful dip runs dry at M4)`,
+    JSON.stringify(s.dips) === JSON.stringify(lv.seed.stock),
+    `route ${JSON.stringify(s.dips)} seed ${JSON.stringify(lv.seed.stock)}`);
 }
 
 // --- Depth systems seeded (M4): defined + unit-tested, off at M1 ---------
@@ -220,7 +240,7 @@ for (const lv of LEVELS) {
 check('levelById finds orders and rejects unknowns',
   levelById(2).name === 'Plum for the Fair' && levelById(99) === null);
 check('allActions lists wax per panel + 3 vats + strip',
-  allActions(createGame(LEVELS[2])).length === 7 + 3 + 1);
+  allActions(createGame(LEVELS[0])).length === 7 + 3 + 1);
 
 console.log(`\nsmoke: ${passed}/${passed + failed} passed`);
 if (failed) process.exit(1);
