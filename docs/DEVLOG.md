@@ -1,5 +1,32 @@
 # Madder & Indigo — devlog
 
+## v0.2.0 — M2 level craft (2026-12-13)
+
+Twelve commissions in the order book. M1's teaching trio (pars
+5/9/15) was re-tuned honestly: a 15-par sampler as order 3 left no
+room for the curve to rise, so pars now climb one turn per order,
+5 → 16 (budgets par + 2), every par certified by the exact BFS
+solver and replayed through public inputs. Order 2's plum cloth is
+gentler (par 6, cream heart), the saffron vat arrives at order 3
+(The Saffron Steps, orange over madder, strip taught by the route),
+green and walnut at order 4 (The Green Heart), and the sampler
+identity returns as order 11 (par 15) before the guildhall banner
+Madder & Indigo (par 16). Every cloth is symmetric with its own
+motif and customer; no pattern repeats.
+
+Depth-system seeds are now figures, not just "?" chips: each order
+carries seed stock (exactly the dips a par route uses per vat — one
+wasteful dip would run a vat dry when stock binds at M4), a fix
+count (dyed panels a mordant bath must set) and a market-day turn
+(par + 1, tighter than the budget). The figures show on the sealed
+order-card chips and in the order book; nothing binds yet.
+
+Also: the order book is a 4-across grid that fits 720p with all
+twelve cards, card name/customer/meta lines no longer run together,
+and the menu carries a version label. Tests: smoke 138/138, bot
+96/96 (random-act 0/500 on all twelve), render-check 35/35,
+tail-check 27/27, screenshots 16/16, size sweep eye-inspected.
+
 ## v0.1.0 — M1 core (2026-12-13, built locally, not yet live)
 
 Game #42 in the rolling sprint, the 2D game of the loop, chained by
@@ -40,7 +67,5 @@ What shipped in the local tree:
   2560x1080 and 1080x2340 (portrait card overlap and grey-cream
   weave fixed from the captures).
 
-Not yet done: the repo does not exist yet and nothing is live — the
-first milestone run creates `namdev-muse/madder-indigo`, uploads,
-enables Pages, verifies the live site, and live-playtests all three
-orders. No FUN GO is claimed for M1 until that playtest.
+(M1 closed live at v0.1.0 in the 04:20 run: repo created, Pages
+live, all three orders playtested GO at par, Rank S.)
