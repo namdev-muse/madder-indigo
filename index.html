@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Madder &amp; Indigo — a dyehouse pattern puzzle</title>
+<meta name="description" content="Madder & Indigo — wax the panels that must resist, dip the cloth in indigo, madder and saffron vats, and match the order card before the turns run out.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game" width="1280" height="720"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="hud-left">
+    <div id="hud-order">Order 1</div>
+    <div id="hud-match">Matched 0/6</div>
+  </div>
+  <div class="hud-center">
+    <div id="hud-turns">Turns left 6</div>
+    <div id="hud-turns-bar"><div id="hud-turns-fill"></div></div>
+  </div>
+  <div class="hud-right">
+    <div id="hud-score">Score 0</div>
+    <button id="btn-mute" type="button" aria-label="Mute sound">Sound on</button>
+    <button id="btn-pause" type="button">Pause</button>
+  </div>
+  <div id="hud-toast" class="hidden" role="status"></div>
+</div>
+
+<div id="controls" class="hidden">
+  <div class="vats" role="group" aria-label="Dye vats">
+    <button id="btn-vat-indigo" class="vat vat-indigo" type="button" aria-label="Dip the cloth in indigo (Q)">Indigo <span class="vat-key">Q</span></button>
+    <button id="btn-vat-madder" class="vat vat-madder" type="button" aria-label="Dip the cloth in madder (W)">Madder <span class="vat-key">W</span></button>
+    <button id="btn-vat-saffron" class="vat vat-saffron" type="button" aria-label="Dip the cloth in saffron (E)">Saffron <span class="vat-key">E</span></button>
+  </div>
+  <button id="btn-strip" type="button" aria-label="Strip all wax (Space)">Strip wax <span class="vat-key">Space</span></button>
+  <button id="btn-restart" type="button" aria-label="Restart the order (R)">Restart <span class="vat-key">R</span></button>
+</div>
+
+<div id="menu" class="screen">
+  <div class="panel panel-menu">
+    <p class="menu-kicker">the dyehouse at the end of the lane</p>
+    <h1 class="title">MADDER <span class="title-amp">&amp;</span> <span class="title-indigo">INDIGO</span></h1>
+    <p class="tagline">Wax what must resist. Dip what must take colour.<br>Match the order card before the turns run out.</p>
+    <button id="btn-play" class="primary" type="button">Take up the wax pot</button>
+    <div class="menu-row">
+      <button id="btn-orders" type="button">Order book</button>
+      <button id="btn-howto" type="button">How to dye</button>
+      <button id="btn-settings" type="button">Settings</button>
+    </div>
+    <p id="menu-best" class="note"></p>
+  </div>
+</div>
+
+<div id="orders" class="screen hidden">
+  <div class="panel wide">
+    <h2>The order book</h2>
+    <div id="order-grid"></div>
+    <button id="btn-orders-back" type="button">Back</button>
+  </div>
+</div>
+
+<div id="howto" class="screen hidden">
+  <div class="panel wide">
+    <h2>How to dye</h2>
+    <p>Tap a <strong>panel</strong> of the hanging cloth (or keys <strong>1–7</strong>) to paint on resist <strong>wax</strong>, or scrape it off — one turn either way. Dip the whole cloth in a <strong>vat</strong> — Indigo <strong>Q</strong>, Madder <strong>W</strong>, Saffron <strong>E</strong> — and every unwaxed panel takes that pigment, one turn. <strong>Strip wax</strong> (Space) clears every panel at once, one turn.</p>
+    <p>Pigments layer: indigo over madder makes <strong>plum</strong>, indigo with saffron makes <strong>green</strong>, madder with saffron makes <strong>orange</strong>, and all three make <strong>walnut</strong>. Pigment never comes out — a panel dyed a colour the order never asked for means restarting (<strong>R</strong>), which is instant and free.</p>
+    <p>Match every panel of the <strong>order card</strong> exactly within the turn budget. The card shows the pattern the customer wants — which panels to wax, and in what order to dip, is the dyer’s craft. Score rewards matched panels, finishing, and turns to spare; best score and rank are saved per order: <strong>S</strong> at par · <strong>A</strong> one over · <strong>B</strong> any other finish.</p>
+    <p>Sealed pages in the order book — <strong>?</strong> chips for dye stock, mordant and market day — open in later orders.</p>
+    <p>Keyboard: 1–7 wax panels, Q/W/E dip, Space strips wax, R restarts, P pauses, M mutes. Touch: tap panels and vats.</p>
+    <button id="btn-howto-back" type="button">Back</button>
+  </div>
+</div>
+
+<div id="settings" class="screen hidden">
+  <div class="panel wide">
+    <h2>Settings</h2>
+    <label>Volume <input id="set-volume" type="range" min="0" max="100" value="80"></label>
+    <label>Screen shake <input id="set-shake" type="range" min="0" max="100" value="100"></label>
+    <label><input id="set-music" type="checkbox" checked> Music</label>
+    <label><input id="set-sfx" type="checkbox" checked> Sound effects</label>
+    <label><input id="set-flash" type="checkbox" checked> Flashing effects</label>
+    <label><input id="set-textlarge" type="checkbox"> Large text</label>
+    <label><input id="set-contrast" type="checkbox"> High contrast</label>
+    <p id="perf-readout" class="note"></p>
+    <button id="btn-settings-back" type="button">Back</button>
+  </div>
+</div>
+
+<div id="pause" class="screen hidden">
+  <div class="panel">
+    <h2>The cloth hangs still</h2>
+    <button id="btn-resume" class="primary" type="button">Back to the vats</button>
+    <button id="btn-pause-restart" type="button">Restart order</button>
+    <button id="btn-quit" type="button">Quit to menu</button>
+  </div>
+</div>
+
+<div id="complete" class="screen hidden">
+  <div class="panel">
+    <h2 id="complete-title">Order delivered</h2>
+    <p id="complete-rank">RANK S</p>
+    <p id="complete-score">Score 0</p>
+    <p id="complete-detail" class="note"></p>
+    <p class="complete-ranks note">S at par · A one over · B any other finish</p>
+    <button id="btn-next" class="primary" type="button">Next order</button>
+    <button id="btn-complete-menu" type="button">Menu</button>
+  </div>
+</div>
+
+<div id="gameover" class="screen hidden">
+  <div class="panel">
+    <h2 id="gameover-title">Out of turns</h2>
+    <p id="gameover-detail" class="note"></p>
+    <button id="btn-retry" class="primary" type="button">Fresh cloth, try again</button>
+    <button id="btn-gameover-menu" type="button">Menu</button>
+  </div>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
