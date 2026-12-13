@@ -1,5 +1,43 @@
 # Madder & Indigo — devlog
 
+## v0.4.0 — M4 depth systems (2026-12-13)
+
+The sealed pages open, one system at a time. **Dye stock** binds
+from order 4: each vat holds exactly one dip, shown as a bead on
+the rim and on the vat button; a wasteful dip runs the vat dry —
+grey surface, "run dry" label, and a denial that names the vat.
+**Mordant** binds from order 5: a timber-bound alum tub stands at
+the end of the vat row (click it, its button, or **F**). Unfixed
+pigment washes pale in the next vat — dashed ring on the panel,
+"washed pale" floater, a rinsing gliss — a stitch-knot marks
+pigment fixed fast, and delivery needs colour matched *and* fixed,
+so the matched pips and card dots only fill for fast panels.
+**Market day** binds from order 6: deliver by the deadline turn
+(par + 1 against a par + 2 budget) or the commission is lost, with
+a countdown under the turns bar and an urgent chip on the card.
+
+The systems collide exactly as designed. The wash turns out to be
+a tool, not just a hazard: a sacrificial dip dyes the panels that
+need it and washes pale off the rest, so order 7 (Ember & Indigo)
+drops from par 11 to par 8 once stock and mordant bind together —
+its budget stays generous while the trick is learned, and the
+overdyed alarm now fires only for *permanent* (fixed) mistakes.
+Order 8 is where stock truly gates: the mordant-only route re-dips
+a vat at par 11, stock forbids it, and the honest par is 15.
+Orders 9–12 bind all three systems with market day counting down.
+Ablation bots prove the gates: stock-blind fails order 8 on a dry
+vat, mordant-blind core routes wash pale and end unfixed on orders
+5/7/12, deadline-blind dawdling loses orders 6/9/12 to market day.
+Random-act stays 0/500 on every order; one-strategy bots (including
+always-mordant) fail everywhere.
+
+The solver grew up too: plain BFS exploded under mordant washout,
+so par certification is now A* with an admissible heuristic
+(remaining vats + mordant baths owed + forced wax actions) and
+dominance-safe prunes, validated against brute-force BFS on all
+1,536 three-panel cloth/system combinations. All twelve pars
+certify in well under a second each.
+
 ## v0.3.0 — M3 feel & juice (2026-12-13)
 
 Every event now answers in under a second, in the dyehouse's own
