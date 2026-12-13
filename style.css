@@ -1,4 +1,4 @@
-/* Madder & Indigo v0.4.0 — the dyer's kit: cream order cards pinned
+/* Madder & Indigo v0.5.0 — the dyer's kit: cream order cards pinned
    with twine, clay-and-timber controls, indigo/madder/saffron vats.
    Everything player-facing is authored for this dyehouse. */
 :root {
@@ -99,7 +99,12 @@ button {
   box-shadow: 0 3px 0 rgba(78,55,34,.55), 0 5px 10px rgba(0,0,0,.25);
   transition: transform .08s ease, box-shadow .08s ease, filter .12s ease;
 }
-button:hover { filter: brightness(1.05); transform: translateY(-1px); }
+button:hover {
+  filter: brightness(1.06); transform: translateY(-2px);
+  box-shadow: 0 5px 0 rgba(78,55,34,.55), 0 9px 16px rgba(0,0,0,.3);
+}
+button.primary:hover { filter: brightness(1.09); }
+.order-card:hover:not(:disabled) { transform: translateY(-2px) rotate(-.3deg); }
 button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(78,55,34,.55); }
 button:focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
 button.primary {
@@ -146,6 +151,31 @@ button.vat-saffron .vat-key { background: rgba(58,42,16,.16); border-color: rgba
   width: 18px; height: 18px; margin-left: -9px; border-radius: 50%;
   background: radial-gradient(circle at 35% 32%, #c98a5a, #7d4a26 70%);
   border: 2px solid #5d3720; box-shadow: 0 3px 6px rgba(0,0,0,.4);
+}
+.panel::after { /* stitched inner border, sewn like a cloth label */
+  content: ''; position: absolute; inset: 9px; pointer-events: none;
+  border: 2px dashed rgba(166,58,46,.42);
+  border-radius: 3px 13px 3px 13px;
+}
+.panel-menu { padding: 26px 40px 20px; }
+.swatch-strip {
+  display: flex; gap: 3px; margin: 12px auto 4px; max-width: 420px;
+  padding: 4px; border: 2px solid var(--timber);
+  border-radius: 3px 10px 3px 10px;
+  background: linear-gradient(180deg, #7d5a38, #66452a);
+  box-shadow: 0 4px 10px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,238,200,.35);
+}
+.swatch {
+  flex: 1; height: 30px; display: flex; align-items: center; justify-content: center;
+  font-weight: bold; font-size: .85rem; color: rgba(253,243,221,.94);
+  text-shadow: 0 1px 2px rgba(0,0,0,.55);
+  border: 1px solid rgba(51,38,26,.5); border-radius: 2px;
+  box-shadow: inset 0 -6px 8px rgba(0,0,0,.18), inset 0 4px 5px rgba(255,255,255,.16);
+}
+.swatch.cream { color: var(--ink-soft); text-shadow: none; }
+.swatch-caption {
+  font-style: italic; color: var(--ink-soft); font-size: .88rem !important;
+  letter-spacing: .08em; margin: 2px 0 4px !important;
 }
 .panel.wide { max-width: 720px; text-align: left; }
 .panel.wide h2 { text-align: center; }

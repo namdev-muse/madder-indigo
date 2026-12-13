@@ -1,4 +1,4 @@
-// Madder & Indigo v0.4.0 — a dyehouse pattern puzzle (Canvas 2D).
+// Madder & Indigo v0.5.0 — a dyehouse pattern puzzle (Canvas 2D).
 // Wax the panels that must resist, dip the cloth in indigo / madder /
 // saffron vats, strip the wax, and match the order card exactly
 // before the turns run out. Sim lives in physics.js (pure, solver-
@@ -332,43 +332,359 @@ function drawDyehouse(t) {
     ctx.ellipse(bx, by, 60 + (i % 5) * 26, 34 + (i % 4) * 18, i, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Timber beams
+  // Plaster texture: rain streaks, speckle and hairline cracks so
+  // the wall reads as limewash over stone, never a flat fill.
+  ctx.strokeStyle = 'rgba(150,118,78,0.10)';
+  ctx.lineWidth = 5 * s;
+  for (let i = 0; i < 22; i++) {
+    const sx = ((i * 457 + 90) % 1000) / 1000 * W;
+    const sy = ((i * 271) % 1000) / 1000 * H * 0.5;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + 3 * s, sy + (70 + (i % 4) * 34) * s); ctx.stroke();
+  }
+  for (let i = 0; i < 150; i++) {
+    const sx = ((i * 389 + 41) % 1000) / 1000 * W;
+    const sy = ((i * 617 + 17) % 1000) / 1000 * H * 0.82;
+    ctx.fillStyle = i % 3 ? 'rgba(140,108,70,0.10)' : 'rgba(255,248,228,0.12)';
+    ctx.beginPath(); ctx.arc(sx, sy, (0.8 + (i % 3) * 0.7) * s, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(120,92,60,0.20)';
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < 5; i++) {
+    let cx = ((i * 733 + 160) % 1000) / 1000 * W;
+    let cy = H * (0.18 + (i % 3) * 0.16);
+    ctx.beginPath(); ctx.moveTo(cx, cy);
+    for (let k = 0; k < 5; k++) { cx += ((k * 37 + i * 13) % 21 - 10) * s; cy += 17 * s; ctx.lineTo(cx, cy); }
+    ctx.stroke();
+  }
+  // Timber beams, grain showing
   ctx.fillStyle = '#6e4f33';
   ctx.fillRect(0, 0, W, 20 * s);
   for (let i = 0; i < 6; i++) {
     const bx = (W / 5) * i;
     ctx.fillRect(bx - 9 * s, 0, 18 * s, H * 0.16);
+    ctx.strokeStyle = 'rgba(46,32,18,0.35)'; ctx.lineWidth = 1.4;
+    for (let k = -1; k <= 1; k++) {
+      ctx.beginPath(); ctx.moveTo(bx + k * 5 * s, 0); ctx.lineTo(bx + k * 5 * s, H * 0.16); ctx.stroke();
+    }
   }
+  ctx.strokeStyle = 'rgba(46,32,18,0.30)';
+  for (const gy of [6, 13]) {
+    ctx.beginPath(); ctx.moveTo(0, gy * s); ctx.lineTo(W, gy * s); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255,240,205,0.14)';
+  ctx.fillRect(0, 19 * s, W, 2 * s);
   ctx.fillStyle = 'rgba(0,0,0,0.16)';
   ctx.fillRect(0, 20 * s, W, 5 * s);
 
   drawWindow(t, s, portrait);
+  drawSampler(s, portrait);
+  drawWainscotFloor(s, portrait, controlsH);
   drawShelves(s, portrait);
   drawHangingCloths(t, s, portrait);
+  drawHerbBundles(t, s, portrait);
+}
 
-  // Floor planks + woven rug
+
+function drawWainscotFloor(s, portrait, controlsH) {
   const floorY = H - controlsH - 118 * s;
-  ctx.fillStyle = '#8a6844';
+  // Timber wainscot: rail, stiles and inset panels fill the wall
+  // band between cloth hem and floorboards.
+  const wTop = floorY - 56 * s;
+  const wGrad = ctx.createLinearGradient(0, wTop, 0, floorY);
+  wGrad.addColorStop(0, '#7d5a38'); wGrad.addColorStop(1, '#5f4128');
+  ctx.fillStyle = wGrad;
+  ctx.fillRect(0, wTop, W, floorY - wTop);
+  for (let x = 26 * s; x < W - 60 * s; x += 148 * s) {
+    ctx.strokeStyle = 'rgba(40,26,14,0.45)'; ctx.lineWidth = 2;
+    ctx.strokeRect(x, wTop + 20 * s, 116 * s, floorY - wTop - 30 * s);
+    ctx.strokeStyle = 'rgba(255,238,200,0.13)'; ctx.lineWidth = 1.4;
+    ctx.strokeRect(x + 4 * s, wTop + 24 * s, 108 * s, floorY - wTop - 38 * s);
+    ctx.fillStyle = 'rgba(46,32,18,0.5)';
+    ctx.fillRect(x + 122 * s, wTop + 12 * s, 5 * s, floorY - wTop - 12 * s);
+  }
+  ctx.fillStyle = '#6e4f33';
+  ctx.fillRect(0, wTop, W, 13 * s);
+  ctx.fillStyle = 'rgba(255,240,205,0.20)';
+  ctx.fillRect(0, wTop, W, 2.5 * s);
+  const railShadow = ctx.createLinearGradient(0, wTop + 13 * s, 0, wTop + 30 * s);
+  railShadow.addColorStop(0, 'rgba(30,20,10,0.35)');
+  railShadow.addColorStop(1, 'rgba(30,20,10,0)');
+  ctx.fillStyle = railShadow;
+  ctx.fillRect(0, wTop + 13 * s, W, 17 * s);
+  ctx.fillStyle = 'rgba(40,26,14,0.55)';
+  ctx.fillRect(0, floorY - 7 * s, W, 7 * s);
+
+  // Floorboards in perspective: rows widen toward the viewer and
+  // seams converge under the cloth, grain streaked along each plank.
+  const fGrad = ctx.createLinearGradient(0, floorY, 0, H);
+  fGrad.addColorStop(0, '#8a6844'); fGrad.addColorStop(1, '#6a4c2e');
+  ctx.fillStyle = fGrad;
   ctx.fillRect(0, floorY, W, H - floorY);
-  ctx.strokeStyle = 'rgba(60,40,22,0.5)';
+  const baseShadow = ctx.createLinearGradient(0, floorY, 0, floorY + 22 * s);
+  baseShadow.addColorStop(0, 'rgba(30,20,10,0.38)');
+  baseShadow.addColorStop(1, 'rgba(30,20,10,0)');
+  ctx.fillStyle = baseShadow;
+  ctx.fillRect(0, floorY, W, 22 * s);
+  ctx.strokeStyle = 'rgba(52,34,18,0.55)';
   ctx.lineWidth = 2;
-  for (let i = 0; i < 9; i++) {
-    const y = floorY + i * 16 * s;
+  for (let i = 1; i <= 6; i++) {
+    const y = floorY + (H - floorY) * Math.pow(i / 6, 1.35);
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,238,200,0.10)';
+    ctx.beginPath(); ctx.moveTo(0, y + 2); ctx.lineTo(W, y + 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(52,34,18,0.55)';
   }
-  for (let i = 0; i < 14; i++) {
-    const x = ((i * 271) % 1000) / 1000 * W;
-    ctx.beginPath(); ctx.moveTo(x, floorY); ctx.lineTo(x - 30 * s, H); ctx.stroke();
+  for (let i = -8; i <= 16; i++) {
+    const xTop = layout.clothCx + i * 128 * s;
+    const xBot = layout.clothCx + i * 176 * s;
+    ctx.beginPath(); ctx.moveTo(xTop, floorY); ctx.lineTo(xBot, H); ctx.stroke();
   }
+  ctx.strokeStyle = 'rgba(60,40,22,0.20)';
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < 42; i++) {
+    const gx = ((i * 331 + 70) % 1000) / 1000 * W;
+    const gy = floorY + ((i * 197) % 1000) / 1000 * (H - floorY - 8 * s);
+    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + (26 + (i % 4) * 14) * s, gy + 2 * s); ctx.stroke();
+  }
+
+  // Woven rug: banded borders, diamond motif field, end fringe.
   const rugW = Math.min(W * 0.62, 860 * s), rugH = 74 * s;
   const rugX = layout.clothCx - rugW / 2, rugY = H - controlsH - rugH - 6;
+  ctx.fillStyle = 'rgba(30,20,10,0.30)';
+  ctx.beginPath();
+  ctx.ellipse(layout.clothCx, rugY + rugH + 3 * s, rugW * 0.52, 9 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
   const rugCols = ['#a63a2e', '#2e4a7a', '#d9a441', '#6b3550', '#4a7a4e'];
   for (let i = 0; i < rugCols.length; i++) {
     ctx.fillStyle = rugCols[i];
     ctx.fillRect(rugX + i * 7 * s, rugY + i * 5 * s, rugW - i * 14 * s, rugH - i * 10 * s);
   }
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(rugX + 35 * s, rugY + 25 * s, rugW - 70 * s, rugH - 50 * s);
+  ctx.clip();
+  const motifCols = ['#d9a441', '#a63a2e', '#f0e4c8'];
+  let row = 0;
+  for (let y = rugY + 25 * s; y < rugY + rugH - 18 * s; y += 15 * s, row++) {
+    let col = 0;
+    for (let x = rugX + 42 * s + (row % 2) * 23 * s; x < rugX + rugW - 40 * s; x += 46 * s, col++) {
+      ctx.strokeStyle = 'rgba(240,228,200,0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 6.5 * s); ctx.lineTo(x + 13 * s, y);
+      ctx.lineTo(x, y + 6.5 * s); ctx.lineTo(x - 13 * s, y);
+      ctx.closePath(); ctx.stroke();
+      ctx.fillStyle = motifCols[(row + col) % 3];
+      ctx.beginPath();
+      ctx.moveTo(x, y - 3.4 * s); ctx.lineTo(x + 6.5 * s, y);
+      ctx.lineTo(x, y + 3.4 * s); ctx.lineTo(x - 6.5 * s, y);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.restore();
   ctx.fillStyle = weavePattern;
   ctx.fillRect(rugX, rugY, rugW, rugH);
+  ctx.strokeStyle = 'rgba(240,228,200,0.65)';
+  ctx.lineWidth = 2;
+  for (let y = rugY + 4 * s; y < rugY + rugH - 2 * s; y += 7 * s) {
+    ctx.beginPath(); ctx.moveTo(rugX - 11 * s, y); ctx.lineTo(rugX, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(rugX + rugW, y); ctx.lineTo(rugX + rugW + 11 * s, y); ctx.stroke();
+  }
+}
+
+function drawSampler(s, portrait) {
+  // A framed woven sampler: the dyer's eight colours in diamond
+  // rows, hung where the wall has room for it.
+  const clothRight = layout.cloth.x + layout.cloth.w;
+  const rightSpace = W - clothRight;
+  let x, y, w;
+  if (portrait) {
+    w = Math.min(250 * s, W * 0.34); x = W * 0.355; y = H * 0.595;
+  } else if (rightSpace > 170 * s) {
+    w = Math.min(200 * s, rightSpace - 36 * s);
+    x = clothRight + (rightSpace - w) / 2; y = layout.hudH + 330 * s;
+  } else {
+    w = 196 * s; x = 36 * s; y = layout.hudH + 118 * s;
+  }
+  const h = w * 0.78;
+  ctx.save();
+  ctx.shadowColor = 'rgba(40,26,14,0.4)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 7;
+  ctx.fillStyle = '#5d422a';
+  roundRect(x, y, w, h, 5 * s); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = 'rgba(255,238,200,0.18)'; ctx.lineWidth = 2;
+  roundRect(x + 4 * s, y + 4 * s, w - 8 * s, h - 8 * s, 4 * s); ctx.stroke();
+  const ix = x + 12 * s, iy = y + 12 * s, iw = w - 24 * s, ih = h - 24 * s;
+  ctx.fillStyle = '#f0e4c8';
+  ctx.fillRect(ix, iy, iw, ih);
+  ctx.fillStyle = weavePattern;
+  ctx.fillRect(ix, iy, iw, ih);
+  // Border stripes in the three vat colours
+  const stripeCols = ['#2e4a7a', '#a63a2e', '#d9a441'];
+  stripeCols.forEach((c, i) => {
+    ctx.strokeStyle = c; ctx.lineWidth = 3 * s;
+    ctx.strokeRect(ix + (5 + i * 6) * s, iy + (5 + i * 6) * s,
+      iw - (10 + i * 12) * s, ih - (10 + i * 12) * s);
+  });
+  // Diamond rows, one colour per diamond, all eight masks
+  const cols = 4, rows = 2;
+  const cw = (iw - 44 * s) / cols, ch = (ih - 44 * s) / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const cx = ix + 22 * s + cw * (c + 0.5);
+      const cy = iy + 22 * s + ch * (r + 0.5);
+      const mask = r * cols + c;
+      ctx.fillStyle = COLOUR_HEX[mask];
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - ch * 0.42); ctx.lineTo(cx + cw * 0.42, cy);
+      ctx.lineTo(cx, cy + ch * 0.42); ctx.lineTo(cx - cw * 0.42, cy);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(51,38,26,0.45)'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.fillStyle = mask === 0 ? '#5d4630' : 'rgba(253,243,221,0.92)';
+      ctx.font = `bold ${13 * s}px Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(COLOUR_GLYPH[mask], cx, cy + 4.5 * s);
+    }
+  }
+  ctx.restore();
+}
+
+function drawHerbBundle(x, topY, s, t, phase, kind) {
+  // Dye plants hung to dry: stems fanning from a twine wrap,
+  // leaves / flower heads / madder roots by kind.
+  const sway = Math.sin(t * 0.8 + phase) * 3 * s;
+  ctx.save();
+  ctx.translate(x, topY);
+  ctx.strokeStyle = 'rgba(90,64,40,0.85)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, -topY + 18 * s); ctx.lineTo(sway * 0.4, 0); ctx.stroke();
+  ctx.translate(sway, 0);
+  const leafCols = ['#5a7a42', '#6d8a4c', '#4a6b3a'];
+  for (let i = -3; i <= 3; i++) {
+    const tipX = i * 8.5 * s, tipY = (58 + Math.abs(i) * -4 + (i % 2) * 9) * s;
+    ctx.strokeStyle = 'rgba(96,110,62,0.9)'; ctx.lineWidth = 2.2 * s;
+    ctx.beginPath();
+    ctx.moveTo(0, 6 * s);
+    ctx.quadraticCurveTo(tipX * 0.4, tipY * 0.55, tipX, tipY);
+    ctx.stroke();
+    for (let k = 1; k <= 3; k++) {
+      const f = k / 3.4;
+      const lx = tipX * f + (k % 2 ? 5 : -5) * s;
+      const ly = 6 * s + (tipY - 6 * s) * f;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate((k % 2 ? 0.7 : -0.7) + i * 0.12);
+      ctx.fillStyle = leafCols[(i + k + 6) % 3];
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8.5 * s, 3.6 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (kind === 'flower') {
+      ctx.fillStyle = '#d9a441';
+      ctx.beginPath(); ctx.arc(tipX, tipY + 3 * s, 4.6 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#a63a2e';
+      ctx.beginPath(); ctx.arc(tipX, tipY + 3 * s, 2 * s, 0, Math.PI * 2); ctx.fill();
+    } else if (kind === 'root') {
+      ctx.strokeStyle = 'rgba(140,74,52,0.9)'; ctx.lineWidth = 3 * s;
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.quadraticCurveTo(tipX + 3 * s, tipY + 13 * s, tipX - 2 * s, tipY + 24 * s);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = 'rgba(70,96,120,0.85)';
+      ctx.beginPath(); ctx.arc(tipX, tipY + 3 * s, 3.6 * s, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // Twine wrap
+  ctx.fillStyle = '#a8845c';
+  roundRect(-8 * s, -4 * s, 16 * s, 13 * s, 3 * s); ctx.fill();
+  ctx.strokeStyle = 'rgba(90,64,40,0.7)'; ctx.lineWidth = 1.4;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath(); ctx.moveTo(-8 * s, (i * 4) * s); ctx.lineTo(8 * s, (i * 4 + 2) * s); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawHerbBundles(t, s, portrait) {
+  const topY = (portrait ? layout.hudH + 46 : 74) * (portrait ? 1 : s);
+  if (portrait) {
+    drawHerbBundle(34 * s, layout.hudH + 52 * s, s, t, 0.4, 'flower');
+    drawHerbBundle(W - 34 * s, layout.hudH + 52 * s, s, t, 2.2, 'root');
+    return;
+  }
+  const cardRight = layout.card.x + layout.card.w;
+  const leftGap = layout.cloth.x - cardRight;
+  const lx = leftGap > 70 * s ? cardRight + leftGap / 2 : cardRight + 16 * s;
+  drawHerbBundle(lx, topY, s, t, 0.4, 'flower');
+  drawHerbBundle(20 * s, topY, s, t, 2.2, 'root');
+}
+
+function drawWallLantern(t) {
+  // The dyer's wall lantern: always hung at the bench end, its
+  // warm pool deepening as dusk comes on with the spent turns.
+  const { s } = layout;
+  const lx = W - 48 * s;
+  const ly = layout.hudH + (layout.portrait ? 42 : 74) * s;
+  const flicker = 0.92 + Math.sin(t * 11) * 0.04 + Math.sin(t * 23.7) * 0.04;
+  ctx.save();
+  const glow = ctx.createRadialGradient(lx, ly, 4, lx, ly, 240 * s);
+  glow.addColorStop(0, `rgba(255,196,106,${((0.13 + dusk * 0.42) * flicker).toFixed(3)})`);
+  glow.addColorStop(1, 'rgba(255,196,106,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(lx - 250 * s, ly - 250 * s, 500 * s, 500 * s);
+  ctx.strokeStyle = 'rgba(51,38,26,0.85)';
+  ctx.lineWidth = 2.4 * s;
+  ctx.beginPath(); ctx.moveTo(lx, 18 * s); ctx.lineTo(lx, ly - 22 * s); ctx.stroke();
+  ctx.fillStyle = '#6e3f28';
+  ctx.beginPath();
+  ctx.moveTo(lx - 20 * s, ly - 6 * s);
+  ctx.lineTo(lx + 20 * s, ly - 6 * s);
+  ctx.lineTo(lx + 11 * s, ly - 24 * s);
+  ctx.lineTo(lx - 11 * s, ly - 24 * s);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,220,160,0.35)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(lx - 20 * s, ly - 6 * s); ctx.lineTo(lx + 20 * s, ly - 6 * s); ctx.stroke();
+  ctx.fillStyle = `rgba(255,214,140,${(0.55 + dusk * 0.45).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.ellipse(lx, ly + 4 * s, 10 * s, 14 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = `rgba(255,248,225,${(0.5 + dusk * 0.5).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.ellipse(lx, ly + 6 * s, 4.5 * s, 8 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(78,55,34,0.9)';
+  ctx.lineWidth = 2 * s;
+  ctx.beginPath();
+  ctx.ellipse(lx, ly + 4 * s, 13 * s, 17 * s, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(lx - 13 * s, ly + 4 * s); ctx.lineTo(lx + 13 * s, ly + 4 * s);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawDustMotes(t) {
+  // Dust drifting in the window light, thinning as dusk deepens.
+  const { s, portrait, controlsH } = layout;
+  const x0 = portrait ? W * 0.04 : W * 0.52;
+  const x1 = portrait ? W * 0.52 : W * 0.99;
+  const y0 = portrait ? H * 0.5 : layout.hudH + 30 * s;
+  const y1 = portrait ? H * 0.76 : H - controlsH - 110 * s;
+  ctx.save();
+  for (let i = 0; i < 34; i++) {
+    const fx = ((i * 419 + 61) % 1000) / 1000;
+    const fy = ((i * 281 + 37) % 1000) / 1000;
+    const drift = Math.sin(t * 0.24 + i * 1.9) * 14 * s;
+    const fall = ((t * 4.5 * s + i * 53 * s) % Math.max(1, y1 - y0));
+    const x = x0 + fx * (x1 - x0) + drift;
+    const y = y0 + ((fy * (y1 - y0) + fall) % Math.max(1, y1 - y0));
+    const tw = 0.55 + 0.45 * Math.sin(t * 1.3 + i * 2.7);
+    ctx.fillStyle = `rgba(255,240,200,${(0.27 * tw * (1 - dusk * 0.55)).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(x, y, (1 + (i % 3) * 0.7) * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function drawWindow(t, s, portrait) {
@@ -443,8 +759,8 @@ function drawShelves(s, portrait) {
   for (let row = 0; row < 2; row++) {
     const sy = portrait
       ? H * 0.66 - row * 118 * s
-      : H - layout.controlsH - 150 * s - row * 108 * s;
-    if (!portrait && sy < layout.card.y + layout.card.h + 30) continue;
+      : H - layout.controlsH - 166 * s - row * 108 * s;
+    if (!portrait && sy < layout.card.y + layout.card.h + 18 * s) continue;
     ctx.fillStyle = '#6e4f33';
     ctx.fillRect(shelfX, sy, 228 * s, 11 * s);
     ctx.fillStyle = 'rgba(0,0,0,0.18)';
@@ -589,7 +905,7 @@ function drawOrderCard(t) {
       ? { label: `stock ${state.stock.indigo}·${state.stock.madder}·${state.stock.saffron}`, live: true }
       : { label: '? dye stock', live: false },
     lv.mordant
-      ? { label: `fixed ${fixedCount}/${dyedCount}`, live: true }
+      ? { label: dyedCount ? `fixed ${fixedCount}/${dyedCount}` : 'fixed \u2013', live: true }
       : { label: '? mordant', live: false },
     lv.deadline != null
       ? { label: `market ≤${lv.deadline}`, live: true,
@@ -637,6 +953,16 @@ function drawCloth(t) {
   ctx.rotate(sway);
   ctx.translate(-cloth.w / 2, 0);
 
+  // Soft drop-shadow on the plaster behind the cloth
+  ctx.save();
+  ctx.translate(9 * s, 13 * s);
+  ctx.shadowColor = 'rgba(58,38,20,0.30)';
+  ctx.shadowBlur = 26 * s;
+  ctx.fillStyle = 'rgba(58,38,20,0.13)';
+  roundRect(0, 0, cloth.w, cloth.h, 10 * s);
+  ctx.fill();
+  ctx.restore();
+
   // Rope line
   ctx.strokeStyle = 'rgba(90,64,40,0.9)';
   ctx.lineWidth = 3;
@@ -667,6 +993,29 @@ function drawCloth(t) {
     ctx.clip();
     ctx.fillStyle = weavePattern;
     ctx.fillRect(x, 0, panelW, h + 8 * s);
+    // Woven motif: a diamond-and-dot lattice in lighter thread,
+    // stronger where the panel has taken dye.
+    const dyed = colours[i] !== 0;
+    ctx.strokeStyle = dyed ? 'rgba(253,243,221,0.17)' : 'rgba(146,110,64,0.15)';
+    ctx.fillStyle = dyed ? 'rgba(253,243,221,0.20)' : 'rgba(146,110,64,0.18)';
+    ctx.lineWidth = 1.4 * s;
+    let mRow = 0;
+    for (let my = 30 * s; my < h - 24 * s; my += 38 * s, mRow++) {
+      for (let mx = x + 20 * s + (mRow % 2) * 19 * s; mx < x + panelW - 8 * s; mx += 38 * s) {
+        ctx.beginPath();
+        ctx.moveTo(mx, my - 12 * s); ctx.lineTo(mx + 9 * s, my);
+        ctx.lineTo(mx, my + 12 * s); ctx.lineTo(mx - 9 * s, my);
+        ctx.closePath(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(mx, my, 1.7 * s, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // Top hem band + stitch line
+    ctx.fillStyle = 'rgba(51,38,26,0.13)';
+    ctx.fillRect(x, 0, panelW, 9 * s);
+    ctx.strokeStyle = dyed ? 'rgba(253,243,221,0.5)' : 'rgba(93,70,48,0.45)';
+    ctx.setLineDash([5 * s, 5 * s]);
+    ctx.beginPath(); ctx.moveTo(x + 4 * s, 15 * s); ctx.lineTo(x + panelW - 4 * s, 15 * s); ctx.stroke();
+    ctx.setLineDash([]);
     // Fold shading
     const fold = ctx.createLinearGradient(x, 0, x + panelW, 0);
     fold.addColorStop(0, 'rgba(0,0,0,0.13)');
@@ -698,19 +1047,51 @@ function drawCloth(t) {
       sheen.addColorStop(0.45, 'rgba(255,255,240,0)');
       ctx.fillStyle = sheen;
       ctx.fillRect(x, 0, panelW, h + 8 * s);
-      ctx.fillStyle = 'rgba(217,164,65,0.8)';
-      for (let dI = 0; dI < 3; dI++) {
-        const dx = x + panelW * (0.24 + dI * 0.27);
-        const dl = (26 + ((i * 7 + dI * 13) % 30)) * s;
+      // Wax pooling thicker along the panel edges and top hem
+      const poolL = ctx.createLinearGradient(x, 0, x + 9 * s, 0);
+      poolL.addColorStop(0, 'rgba(217,164,65,0.55)');
+      poolL.addColorStop(1, 'rgba(217,164,65,0)');
+      ctx.fillStyle = poolL;
+      ctx.fillRect(x, 0, 9 * s, h + 8 * s);
+      const poolR = ctx.createLinearGradient(x + panelW, 0, x + panelW - 9 * s, 0);
+      poolR.addColorStop(0, 'rgba(217,164,65,0.55)');
+      poolR.addColorStop(1, 'rgba(217,164,65,0)');
+      ctx.fillStyle = poolR;
+      ctx.fillRect(x + panelW - 9 * s, 0, 9 * s, h + 8 * s);
+      ctx.fillStyle = 'rgba(217,164,65,0.38)';
+      ctx.fillRect(x, 0, panelW, 7 * s);
+      // Small teardrop drips where the wax ran before it set
+      ctx.fillStyle = 'rgba(217,164,65,0.75)';
+      for (let dI = 0; dI < 4; dI++) {
+        const dx = x + panelW * (0.18 + dI * 0.22) + ((i * 11 + dI * 7) % 9 - 4) * s;
+        const dl = (13 + ((i * 7 + dI * 13) % 19)) * s;
+        const dy = (20 + ((i * 17 + dI * 29) % 46)) * s;
         ctx.beginPath();
-        ctx.ellipse(dx, dl, 4.5 * s, dl * 0.55, 0, 0, Math.PI * 2);
+        ctx.ellipse(dx, dy + dl / 2, 2.3 * s, dl / 2, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.beginPath();
-        ctx.arc(dx, dl * 1.55, 5.5 * s, 0, Math.PI * 2);
+        ctx.arc(dx, dy + dl + 1.5 * s, 3 * s, 0, Math.PI * 2);
         ctx.fill();
       }
     }
     ctx.restore();
+    // Hem fringe: knotted threads along the waving hem
+    ctx.strokeStyle = wax[i] ? 'rgba(201,162,78,0.85)' : shade(COLOUR_HEX[colours[i]], -34);
+    ctx.globalAlpha = 0.8;
+    ctx.lineWidth = 2 * s;
+    ctx.lineCap = 'round';
+    for (let fx = x + 6 * s; fx < x + panelW - 3 * s; fx += 9 * s) {
+      const frac = (fx - x) / panelW;
+      const hemY = h - 6 * s + Math.sin(Math.PI * frac) * 11 * s;
+      const swayF = Math.sin(t * 2.1 + i + frac * 5) * 2 * s;
+      ctx.beginPath();
+      ctx.moveTo(fx, hemY - 2 * s);
+      ctx.lineTo(fx + swayF, hemY + 12 * s);
+      ctx.stroke();
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath(); ctx.arc(fx, hemY - 1 * s, 1.8 * s, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     // Seam stitching
     ctx.strokeStyle = 'rgba(51,38,26,0.4)';
     ctx.lineWidth = 1.6;
@@ -718,6 +1099,7 @@ function drawCloth(t) {
     ctx.strokeStyle = 'rgba(253,243,221,0.55)';
     ctx.setLineDash([5 * s, 5 * s]);
     ctx.beginPath(); ctx.moveTo(x + 7 * s, 6 * s); ctx.lineTo(x + 7 * s, h - 12 * s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + panelW - 7 * s, 6 * s); ctx.lineTo(x + panelW - 7 * s, h - 12 * s); ctx.stroke();
     ctx.setLineDash([]);
     // Hover outline + key numeral on the pin
     if (inGame && screen === 'playing' && hoverPanel === i) {
@@ -796,6 +1178,15 @@ function drawVats(t) {
         sx + Math.sin(phase + 1.2) * 21 * s, v.y - tall);
       ctx.stroke();
     }
+    const stockLeft = state && state.stock ? state.stock[v.vat] : null;
+    const dry = stockLeft !== null && stockLeft <= 0;
+    const dyeHex = dry ? '#8a7a63'
+      : COLOUR_HEX[{ indigo: 1, madder: 2, saffron: 4 }[v.vat]];
+    // Ground shadow on the rug
+    ctx.fillStyle = 'rgba(30,20,10,0.36)';
+    ctx.beginPath();
+    ctx.ellipse(v.x + v.w / 2, v.y + v.h + 3 * s, v.w * 0.54, 10 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
     // Clay pot body
     const pot = ctx.createLinearGradient(v.x, v.y, v.x + v.w, v.y);
     pot.addColorStop(0, '#7d4a32');
@@ -810,22 +1201,67 @@ function drawVats(t) {
     ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(60,36,20,0.65)'; ctx.lineWidth = 2;
     ctx.stroke();
-    // Incised band
-    ctx.strokeStyle = 'rgba(60,36,20,0.45)';
-    ctx.lineWidth = 3 * s;
+    // Clay detail clipped to the belly: speckle, an incised zigzag
+    // band between two scored lines, dye drip stains from the rim.
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(v.x + 10 * s, v.y + v.h * 0.55);
-    ctx.quadraticCurveTo(v.x + v.w / 2, v.y + v.h * 0.66, v.x + v.w - 10 * s, v.y + v.h * 0.55);
+    ctx.moveTo(v.x + 6 * s, v.y + 14 * s);
+    ctx.quadraticCurveTo(v.x - 4 * s, v.y + v.h * 0.62, v.x + v.w * 0.2, v.y + v.h);
+    ctx.lineTo(v.x + v.w * 0.8, v.y + v.h);
+    ctx.quadraticCurveTo(v.x + v.w + 4 * s, v.y + v.h * 0.62, v.x + v.w - 6 * s, v.y + 14 * s);
+    ctx.closePath(); ctx.clip();
+    for (let i = 0; i < 52; i++) {
+      const sx = v.x + ((i * 173 + v.x * 7) % 1000) / 1000 * v.w;
+      const sy = v.y + 18 * s + ((i * 307) % 1000) / 1000 * (v.h - 22 * s);
+      ctx.fillStyle = i % 3 ? 'rgba(60,36,20,0.16)' : 'rgba(255,232,196,0.15)';
+      ctx.beginPath(); ctx.arc(sx, sy, (0.9 + (i % 3) * 0.6) * s, 0, Math.PI * 2); ctx.fill();
+    }
+    const bandY = v.y + v.h * 0.40;
+    ctx.strokeStyle = 'rgba(60,36,20,0.5)';
+    ctx.lineWidth = 2.2 * s;
+    for (const off of [-13, 13]) {
+      ctx.beginPath();
+      ctx.moveTo(v.x + 4 * s, bandY + off * s);
+      ctx.quadraticCurveTo(v.x + v.w / 2, bandY + off * s + 9 * s, v.x + v.w - 4 * s, bandY + off * s);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    let zx = v.x + 8 * s, up = true;
+    ctx.moveTo(zx, bandY + 6 * s);
+    while (zx < v.x + v.w - 10 * s) {
+      zx += 13 * s; up = !up;
+      const sag = 9 * s * (1 - Math.pow((zx - v.x - v.w / 2) / (v.w / 2), 2));
+      ctx.lineTo(zx, bandY + sag + (up ? -6 : 6) * s);
+    }
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,232,196,0.22)';
+    ctx.lineWidth = 1.4 * s;
+    ctx.beginPath();
+    ctx.moveTo(v.x + 8 * s, bandY + 9 * s);
+    ctx.lineTo(v.x + v.w - 8 * s, bandY + 9 * s);
+    ctx.stroke();
+    // Dye that ran over the rim and dried down the belly
+    ctx.fillStyle = dyeHex;
+    ctx.globalAlpha = dry ? 0.16 : 0.34;
+    for (let i = 0; i < 3; i++) {
+      const dx = v.x + v.w * (0.24 + i * 0.26) + ((v.x + i * 31) % 13 - 6) * s;
+      const dl = (30 + ((i * 23 + v.x) % 26)) * s;
+      ctx.beginPath();
+      ctx.moveTo(dx - 3.2 * s, v.y + 15 * s);
+      ctx.quadraticCurveTo(dx - 4 * s, v.y + 15 * s + dl * 0.6, dx, v.y + 15 * s + dl);
+      ctx.quadraticCurveTo(dx + 4 * s, v.y + 15 * s + dl * 0.6, dx + 3.2 * s, v.y + 15 * s);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(dx, v.y + 17 * s + dl, 3.4 * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
     // Rim + dye surface with ripples
     ctx.fillStyle = '#8a5a3c';
     ctx.beginPath();
     ctx.ellipse(v.x + v.w / 2, v.y + 14 * s, v.w / 2 - 2 * s, 15 * s, 0, 0, Math.PI * 2);
     ctx.fill();
-    const stockLeft = state && state.stock ? state.stock[v.vat] : null;
-    const dry = stockLeft !== null && stockLeft <= 0;
-    const dyeHex = dry ? '#8a7a63'
-      : COLOUR_HEX[{ indigo: 1, madder: 2, saffron: 4 }[v.vat]];
     const dye = ctx.createRadialGradient(
       v.x + v.w / 2, v.y + 12 * s, 4,
       v.x + v.w / 2, v.y + 14 * s, v.w / 2);
@@ -846,17 +1282,48 @@ function drawVats(t) {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    // Label
+    // A stirring ladle resting in the madder vat
+    if (v.vat === 'madder') {
+      const cx = v.x + v.w / 2;
+      ctx.strokeStyle = '#8a6844';
+      ctx.lineWidth = 6 * s; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx + 12 * s, v.y + 12 * s);
+      ctx.lineTo(cx + 56 * s, v.y - 36 * s);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,238,200,0.4)';
+      ctx.lineWidth = 2 * s;
+      ctx.beginPath();
+      ctx.moveTo(cx + 14 * s, v.y + 9 * s);
+      ctx.lineTo(cx + 55 * s, v.y - 36 * s);
+      ctx.stroke();
+      ctx.fillStyle = '#6e4f33';
+      ctx.beginPath(); ctx.arc(cx + 57 * s, v.y - 38 * s, 5 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = shade(dyeHex, -14);
+      ctx.beginPath();
+      ctx.ellipse(cx + 10 * s, v.y + 13 * s, 14 * s, 5.5 * s, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#6e4f33'; ctx.lineWidth = 2.4 * s;
+      ctx.stroke();
+    }
+    // Label on a walnut plaque, clear of the rug fringe
+    const plaqueW = 98 * s, plaqueH = 45 * s;
+    const plaqueX = v.x + v.w / 2 - plaqueW / 2;
+    const plaqueY = v.y + v.h * 0.74 - plaqueH / 2;
+    ctx.fillStyle = 'rgba(62,42,26,0.62)';
+    roundRect(plaqueX, plaqueY, plaqueW, plaqueH, 7 * s); ctx.fill();
+    ctx.strokeStyle = 'rgba(240,228,200,0.4)'; ctx.lineWidth = 1.6;
+    roundRect(plaqueX, plaqueY, plaqueW, plaqueH, 7 * s); ctx.stroke();
     ctx.fillStyle = '#fdf3dd';
     ctx.font = `bold ${19 * s}px Georgia, serif`;
     ctx.textAlign = 'center';
     ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
-    ctx.fillText(VAT_LABEL[v.vat], v.x + v.w / 2, v.y + v.h * 0.82);
+    ctx.fillText(VAT_LABEL[v.vat], v.x + v.w / 2, plaqueY + 21 * s);
     ctx.shadowColor = 'transparent';
     ctx.font = `${13 * s}px Georgia, serif`;
     ctx.fillStyle = 'rgba(253,243,221,0.85)';
     ctx.fillText(dry ? 'run dry' : `dip · ${VAT_KEY[v.vat]}`,
-      v.x + v.w / 2, v.y + v.h * 0.82 + 19 * s);
+      v.x + v.w / 2, plaqueY + 39 * s);
     // Stock pips on the rim: one bead per dip the vat still holds.
     if (stockLeft !== null) {
       const total = state.level.stock[v.vat];
@@ -899,6 +1366,10 @@ function drawTub(t) {
       sx + Math.sin(phase + 1.1) * 17 * s, tub.y - 44 * s);
     ctx.stroke();
   }
+  ctx.fillStyle = 'rgba(30,20,10,0.36)';
+  ctx.beginPath();
+  ctx.ellipse(tub.x + tub.w / 2, tub.y + tub.h + 3 * s, tub.w * 0.54, 9 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
   // Bucket staves
   const body = ctx.createLinearGradient(tub.x, tub.y, tub.x + tub.w, tub.y);
   body.addColorStop(0, '#7a5a38');
@@ -945,15 +1416,22 @@ function drawTub(t) {
   ctx.beginPath();
   ctx.ellipse(tub.x + tub.w / 2, tub.y + 12 * s, tub.w / 2 - 10 * s, 10 * s, 0, 0, Math.PI * 2);
   ctx.fill();
+  const tPlaqueW = 90 * s, tPlaqueH = 42 * s;
+  const tPlaqueX = tub.x + tub.w / 2 - tPlaqueW / 2;
+  const tPlaqueY = tub.y + tub.h * 0.64 - tPlaqueH / 2;
+  ctx.fillStyle = 'rgba(62,42,26,0.62)';
+  roundRect(tPlaqueX, tPlaqueY, tPlaqueW, tPlaqueH, 7 * s); ctx.fill();
+  ctx.strokeStyle = 'rgba(240,228,200,0.4)'; ctx.lineWidth = 1.6;
+  roundRect(tPlaqueX, tPlaqueY, tPlaqueW, tPlaqueH, 7 * s); ctx.stroke();
   ctx.fillStyle = '#fdf3dd';
   ctx.font = `bold ${16.5 * s}px Georgia, serif`;
   ctx.textAlign = 'center';
   ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
-  ctx.fillText('Mordant', tub.x + tub.w / 2, tub.y + tub.h * 0.66);
+  ctx.fillText('Mordant', tub.x + tub.w / 2, tPlaqueY + 20 * s);
   ctx.shadowColor = 'transparent';
   ctx.font = `${12.5 * s}px Georgia, serif`;
   ctx.fillStyle = 'rgba(253,243,221,0.88)';
-  ctx.fillText('bath · F', tub.x + tub.w / 2, tub.y + tub.h * 0.66 + 18 * s);
+  ctx.fillText('bath · F', tub.x + tub.w / 2, tPlaqueY + 37 * s);
   ctx.restore();
 }
 
@@ -1051,7 +1529,9 @@ function frame(nowMs) {
   if (screen !== 'menu' && state) drawOrderCard(t);
   drawCloth(t);
   drawVats(t);
+  drawDustMotes(t);
   if (dusk > 0.015) drawDusk(t);
+  drawWallLantern(t);
   drawParticles(dt);
   // Warm vignette
   const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.78);
@@ -1069,38 +1549,6 @@ function drawDusk(t) {
   grad.addColorStop(1, `rgba(34,28,54,${(dusk * 0.3).toFixed(3)})`);
   ctx.fillStyle = grad;
   ctx.fillRect(-24, -24, W + 48, H + 48);
-  // The dyer's lantern comes up as the light goes: cord, clay shade,
-  // flickering warm pool over the bench end of the room.
-  const lx = W - 48 * s;
-  const ly = layout.hudH + (layout.portrait ? 42 : 74) * s;
-  ctx.save();
-  ctx.globalAlpha = Math.min(1, dusk * 1.8);
-  const flicker = 0.92 + Math.sin(t * 11) * 0.04 + Math.sin(t * 23.7) * 0.04;
-  const glow = ctx.createRadialGradient(lx, ly, 4, lx, ly, 230 * s);
-  glow.addColorStop(0, `rgba(255,196,106,${(dusk * 0.5 * flicker).toFixed(3)})`);
-  glow.addColorStop(1, 'rgba(255,196,106,0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(lx - 240 * s, ly - 240 * s, 480 * s, 480 * s);
-  ctx.strokeStyle = 'rgba(51,38,26,0.85)';
-  ctx.lineWidth = 2.4 * s;
-  ctx.beginPath(); ctx.moveTo(lx, layout.hudH); ctx.lineTo(lx, ly - 22 * s); ctx.stroke();
-  ctx.fillStyle = '#6e3f28';
-  ctx.beginPath();
-  ctx.moveTo(lx - 20 * s, ly - 6 * s);
-  ctx.lineTo(lx + 20 * s, ly - 6 * s);
-  ctx.lineTo(lx + 11 * s, ly - 24 * s);
-  ctx.lineTo(lx - 11 * s, ly - 24 * s);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = `rgba(255,214,140,${(0.35 + dusk * 0.65).toFixed(3)})`;
-  ctx.beginPath();
-  ctx.ellipse(lx, ly + 4 * s, 10 * s, 14 * s, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(78,55,34,0.9)';
-  ctx.lineWidth = 2 * s;
-  ctx.beginPath();
-  ctx.ellipse(lx, ly + 4 * s, 13 * s, 17 * s, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
 }
 
 // --- UI flow ------------------------------------------------------------
@@ -1175,7 +1623,7 @@ function updateHud() {
   const score = scoreFor(state);
   $('hud-order').textContent = `Order ${lv.id} — ${lv.name}`;
   const matchEl = $('hud-match');
-  matchEl.textContent = `Matched ${matched}/${lv.panels}`;
+  matchEl.textContent = `Ready ${matched}/${lv.panels}`;
   if (hudCache.match !== null && hudCache.match !== matched && hudCache.level === lv.id) popHud(matchEl);
   // Matched pips: one bead per panel, filled as the cloth comes right.
   const pips = $('hud-pips');

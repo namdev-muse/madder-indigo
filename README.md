@@ -9,7 +9,7 @@ indigo with saffron is green, madder with saffron is orange, and all
 three make walnut. Fixed pigment never comes out, so the order you
 dip in — and what stays waxed — is the whole craft.
 
-**Status: v0.4.0 (M4 depth systems), live at
+**Status: v0.5.0 (M5 graphics/menu max-out), live at
 https://namdev-muse.github.io/madder-indigo/** — twelve commissions
 in the order book, from First Stripes (par 5) to the guildhall
 banner Madder & Indigo (par 13, all three depth systems binding).
@@ -66,8 +66,13 @@ commission will have to finish by.
 Vanilla Canvas 2D, no build step, no dependencies at runtime.
 `physics.js` is a pure deterministic sim (no DOM, no canvas, no
 `Math.random`) with the solver; `game.js` renders the dyehouse
-(order cards pinned with twine, clay vats, hanging cloth with wax
-sheen and weave, window light, shelves of dye jars), generative Web
+(order cards pinned with twine, clay vats with incised zigzag bands,
+dye-stained bellies and walnut label plaques, a stirring ladle in
+the madder, hanging cloth with a woven diamond motif, hem fringe,
+selvedge stitching and wax that pools at the edges, timber
+wainscot, a framed eight-colour sampler, dye-plant bundles hung to
+dry, a wall lantern and dust motes in the window light, perspective
+floorboards and a diamond-motif rug), generative Web
 Audio (each vat has its own dip voice — indigo deep, madder warm,
 saffron bright — wax tap/scrape, per-reason denial buzzes, a sour
 dyad when a panel is overdyed, a pentatonic chime as panels match,
