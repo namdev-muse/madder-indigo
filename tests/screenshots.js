@@ -1,4 +1,4 @@
-// Madder & Indigo v0.2.0 — capture the README / scorecard evidence
+// Madder & Indigo v0.3.0 — capture the README / scorecard evidence
 // set into docs/screenshots/: menu over the live dyehouse, the
 // 12-order book, active play at three sizes, order 2 plum, order 12
 // master cloth, a dip motion pair, complete and game-over states.
@@ -66,6 +66,16 @@ async function snap(game, name) {
     }, route12.slice(0, 12));
     await page.waitForTimeout(900);
     await snap(game, 'order12-master-1280x720.png');
+
+    // Dusk state: six of seven turns burned, lantern up, light deep.
+    await game.goto('?level=1&unlock=1');
+    await page.waitForTimeout(600);
+    await page.evaluate(() => {
+      const h = window.__madder;
+      h.wax(0); h.wax(2); h.wax(4); h.wax(6); h.wax(6); h.wax(6);
+    });
+    await page.waitForTimeout(1600);
+    await snap(game, 'dusk-1280x720.png');
 
     // Fail state: budget burned.
     await game.goto('?level=1&unlock=1');

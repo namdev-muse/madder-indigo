@@ -1,4 +1,4 @@
-// Madder & Indigo v0.2.0 — headless render check: showpiece menu over
+// Madder & Indigo v0.3.0 — headless render check: showpiece menu over
 // the live dyehouse, order book / how-to / settings screens, a full
 // solver playthrough of order 1 through public inputs at par, named
 // denials with visible toast, keyboard play, canvas clicks, pause /
@@ -17,7 +17,7 @@ try {
   await game.goto();
   let inf = await info();
   check('menu screen over live dyehouse', inf.screen === 'menu', JSON.stringify(inf));
-  check('version is 0.2.0', inf.version === '0.2.0');
+  check('version is 0.3.0', inf.version === '0.3.0');
   const menuText = await page.locator('#menu').innerText();
   check('menu title is MADDER & INDIGO', /MADDER/.test(menuText) && /INDIGO/.test(menuText));
   check('primary action is Take up the wax pot',
@@ -106,6 +106,15 @@ try {
   check('keys 1/3/5/7 wax the cream panels',
     JSON.stringify(inf.wax) === JSON.stringify([true, false, true, false, true, false, true]),
     JSON.stringify(inf.wax));
+  // M3: light deepens as turns burn (4 of 7 spent), music already
+  // lifted by the cream panels that match, sway carries the tugs.
+  await page.waitForTimeout(700);
+  inf = await info();
+  check('dusk deepens as turns burn', inf.dusk > 0.3, 'dusk=' + inf.dusk);
+  check('music lift tracks matched panels', inf.music.lift > 1.5 && inf.music.voices >= 4,
+    JSON.stringify(inf.music));
+  check('matched pips fill per panel (4 cream beads on)',
+    await page.evaluate(() => document.querySelectorAll('#hud-pips .pip.on').length) === 4);
   await page.keyboard.press('q');
   await page.waitForTimeout(400);
   inf = await info();
@@ -115,6 +124,13 @@ try {
     JSON.stringify(inf));
   check('feedback fired for wax + dip + won',
     inf.feedback.wax === 4 && inf.feedback.dip === 1 && inf.feedback.won === 1);
+  check('newly matched panels fired the match bundle (3 indigo)',
+    inf.feedback.match === 3, JSON.stringify(inf.feedback));
+  check('music at full lift on a delivered cloth (all voices in)',
+    inf.music.lift >= 3.9 && inf.music.voices === 6, JSON.stringify(inf.music));
+  check('dip left the indigo vat steaming + cloth swaying',
+    inf.steam.indigo > 0.5 && inf.sway > 0.3,
+    JSON.stringify({ steam: inf.steam, sway: inf.sway }));
   await page.waitForTimeout(1300);
   inf = await info();
   check('complete screen shows rank S + score',
@@ -164,6 +180,9 @@ try {
   check('retry restarts fresh (turn 0, undyed)',
     inf.screen === 'playing' && inf.turns === 0 &&
     inf.colours.every((c) => c === 0));
+  check('restart fired its feedback bundle + dusk reset to morning',
+    inf.feedback.restart >= 1 && inf.dusk < 0.1,
+    JSON.stringify({ restart: inf.feedback.restart, dusk: inf.dusk }));
 
   // Canvas click on a panel waxes it; click on a drawn vat dips.
   const lay = await page.evaluate(() => window.__madder.layout());
@@ -182,6 +201,10 @@ try {
   check('overdye warning toast names the wrong panel',
     await page.evaluate(() => /never asked for/.test(
       document.querySelector('#hud-toast').textContent)));
+  inf = await info();
+  check('overdyed bundle fired once (sour dyad + floater + burst)',
+    inf.feedback.overdyed === 1,
+    JSON.stringify(inf.feedback));
 
   check('zero console errors', game.errors.length === 0, game.errors.join(' | '));
 } finally {

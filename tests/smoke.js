@@ -1,4 +1,4 @@
-// Madder & Indigo v0.2.0 — smoke tests for the pure sim (physics.js).
+// Madder & Indigo v0.3.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, VATS, PIGMENT_BIT, COLOUR_NAME, LEVELS, levelById,
@@ -13,7 +13,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Madder & Indigo ' + VERSION);
-check('version is 0.2.0', VERSION === '0.2.0', VERSION);
+check('version is 0.3.0', VERSION === '0.3.0', VERSION);
 check('vats are indigo/madder/saffron', VATS.join(',') === 'indigo,madder,saffron');
 check('pigment bits are 1/2/4',
   PIGMENT_BIT.indigo === 1 && PIGMENT_BIT.madder === 2 && PIGMENT_BIT.saffron === 4);
