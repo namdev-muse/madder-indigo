@@ -1,5 +1,42 @@
 # Madder & Indigo — devlog
 
+## v0.3.0 — M3 feel & juice (2026-12-13)
+
+Every event now answers in under a second, in the dyehouse's own
+voice. Each vat dips at its own pitch (indigo deep, madder warm,
+saffron bright) with splash rings on the dye surface, dye dripping
+off the hem, a tall steam plume and the cloth bobbing on its line;
+waxing/scraping tugs the cloth and floats its name; stripping shakes
+the wax off in a sparkle. Denials sound like their reason (a dry or
+all-waxed vat thuds twice and wobbles, no-wax ticks high) and still
+name it in the toast. A panel dyed a colour the order never asked
+for gets a sour dyad, a dark burst and an "overdyed!" floater the
+moment it happens — once, not on every later dip. Panels that newly
+match the card sparkle with a ✓ and chime up a pentatonic scale;
+the HUD matched pips fill bead by bead and the turns/matched/score
+numbers pop as they change, the turns bar turning madder-red when
+two turns remain.
+
+The room itself keeps time: as turns burn the window light fades,
+the dyehouse deepens into dusk and the dyer's lantern comes up with
+a flickering warm pool — a delivered order lets the evening back
+in, a failed one leaves full dusk, and restarting is morning again.
+The generative folk pad lifts with the cloth: up to a major third
+of transpose, extra harmony voices at a third and two-thirds
+matched (all six on a delivered cloth), a brighter filter and
+plucked notes joining as more panels match. Cloth sway has states —
+idle breath, tug/dip/strip energy, win flourish, taut stillness on
+the last turns — and vat steam idles, stirs on hover and plumes
+after a dip. Rank stamps onto the complete card; toasts slide in
+like pinned notes; reduced-motion preferences disable the pops.
+
+Tests: smoke 138/138, bot 96/96 (random-act 0/500 on all twelve),
+render-check 43/43 (dusk, music lift, pips, match/overdyed/restart
+bundles asserted through the public hooks), tail-check 27/27,
+screenshots 17/17 including a dusk state, size sweep eye-inspected
+(steam plume softened and the lantern tucked to the wall from the
+captures).
+
 ## v0.2.0 — M2 level craft (2026-12-13)
 
 Twelve commissions in the order book. M1's teaching trio (pars
