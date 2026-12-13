@@ -1,4 +1,4 @@
-// Madder & Indigo v0.5.0 — pure deterministic dyehouse sim.
+// Madder & Indigo v1.0.0 — pure deterministic dyehouse sim.
 // No DOM, no canvas, no Math.random: cloth panels, resist wax, dye
 // vats, turn budgets, scoring and an exact BFS solver live here so
 // smoke/bot tests can certify every order without a browser.
@@ -14,7 +14,7 @@
 // Win: every panel colour exactly matches the order card within the
 // turn budget. Denials are named, free, and change nothing.
 
-export const VERSION = '0.5.0';
+export const VERSION = '1.0.0';
 
 export const VATS = ['indigo', 'madder', 'saffron'];
 export const PIGMENT_BIT = { indigo: 1, madder: 2, saffron: 4 };

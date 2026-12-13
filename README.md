@@ -9,7 +9,7 @@ indigo with saffron is green, madder with saffron is orange, and all
 three make walnut. Fixed pigment never comes out, so the order you
 dip in — and what stays waxed — is the whole craft.
 
-**Status: v0.5.0 (M5 graphics/menu max-out), live at
+**Status: v1.0.0 — released. Live at
 https://namdev-muse.github.io/madder-indigo/** — twelve commissions
 in the order book, from First Stripes (par 5) to the guildhall
 banner Madder & Indigo (par 13, all three depth systems binding).
@@ -53,13 +53,12 @@ Each cloth is symmetric with its own motif; the saffron vat arrives
 at order 3, green and walnut at order 4, and no panel pattern
 repeats.
 
-Sealed pages in the order book — dye stock, mordant, market day —
-are defined and unit-tested in the sim and open in later orders
-(M4). Each order card already shows its seed figures on the sealed
-chips: the stock dips each vat will hold (exactly a par route's
-dips, so one wasteful dip would run a vat dry), the panels a
-mordant bath will have to fix, and the market-day turn the
-commission will have to finish by.
+The order book's three sealed pages — dye stock, mordant, market
+day — open one at a time from order 4 and bind together from
+order 9. Each vat holds exactly a par route's dips, so one
+wasteful dip runs it dry; unfixed pigment washes pale in the next
+vat unless a mordant bath fixes it fast; and market day will not
+wait past its deadline turn.
 
 ## Tech
 

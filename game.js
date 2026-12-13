@@ -1,4 +1,4 @@
-// Madder & Indigo v0.5.0 — a dyehouse pattern puzzle (Canvas 2D).
+// Madder & Indigo v1.0.0 — a dyehouse pattern puzzle (Canvas 2D).
 // Wax the panels that must resist, dip the cloth in indigo / madder /
 // saffron vats, strip the wax, and match the order card exactly
 // before the turns run out. Sim lives in physics.js (pure, solver-
