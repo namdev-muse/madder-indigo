@@ -1,4 +1,4 @@
-// Madder & Indigo v0.3.0 — pure deterministic dyehouse sim.
+// Madder & Indigo v0.4.0 — pure deterministic dyehouse sim.
 // No DOM, no canvas, no Math.random: cloth panels, resist wax, dye
 // vats, turn budgets, scoring and an exact BFS solver live here so
 // smoke/bot tests can certify every order without a browser.
@@ -14,7 +14,7 @@
 // Win: every panel colour exactly matches the order card within the
 // turn budget. Denials are named, free, and change nothing.
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 export const VATS = ['indigo', 'madder', 'saffron'];
 export const PIGMENT_BIT = { indigo: 1, madder: 2, saffron: 4 };
@@ -39,94 +39,101 @@ export const PALETTE = {
   timber: '#6e4f33', plaster: '#e6d7b8', ink: '#33261a',
 };
 
-// --- Orders (M2: twelve commissions, par staircase 5..16) ------------
+// --- Orders (M4: depth systems bind, one at a time, then combined) --
 // target: pigment mask per panel. par is solver-certified (asserted in
-// tests, never trusted from a formula); budget = par + 2.
-// M1's teaching trio (pars 5/9/15) was re-tuned honestly for M2: a
-// 15-par sampler as order 3 left no room to rise, so the curve now
-// climbs one turn per order — order 2's plum cloth is gentler, the
-// saffron vat arrives at order 3, green/walnut at order 4, and the
-// sampler identity returns as order 11. Every cloth is symmetric
-// (a folded, dipped strip reads that way) with its own motif.
-// Depth-system SEEDS (M4 unlocks them; nothing binds yet):
-//   seed.stock  — dips per vat on a solver par route: exactly enough,
-//                 so one wasteful dip would run a vat dry at M4.
-//   seed.fix    — dyed panels a mordant bath would have to fix.
-//   seed.market — market-day deadline turn (par + 1, tighter than the
-//                 budget's par + 2 slack).
-// The order card shows the seed figures on its sealed "?" chips.
+// tests, never trusted from a formula).
+// M2 planted the seeds as "?" chips; M4 opens the pages in teaching
+// order (itch rule: one system at a time, cheap failure first):
+//   orders 1-3  core wax/dip/strip (pars 5/6/7)
+//   order 4     dye STOCK: each vat holds exactly one dip
+//   order 5     MORDANT: unfixed pigment washes pale on the next dip,
+//               the win needs colour matched AND fixed (par 9 -> 12)
+//   order 6     MARKET DAY: deliver by the deadline turn, budget or
+//               no budget (stock rides along, already taught)
+//   order 7     stock+mordant: the wash itself is the craft — a
+//               sacrificial dip dyes some panels and washes pale
+//               off the rest, so par DROPS (11 -> 8); budget is
+//               generous while the trick is learned
+//   order 8     stock+mordant spike: the mordant-only route re-dips
+//               a vat, stock forbids it (par 11 -> 15) — the order
+//               stock truly gates
+//   orders 9-12 all three systems; deadline = par+1 against a
+//               budget of par+2, so dawdling fails the commission
+// Every cloth is symmetric (a folded, dipped strip reads that way)
+// with its own motif. Systems interact: stock decides which dip
+// orders are affordable, mordant decides when a layer must be fixed
+// (or deliberately washed), the deadline decides how much re-waxing
+// a route can afford — all competing for the same turns.
+const ONE_DIP_EACH = { indigo: 1, madder: 1, saffron: 1 };
 export const LEVELS = [
   {
     id: 1, name: 'First Stripes', customer: 'Widow Hart’s table runner',
     panels: 7, target: [0, 1, 0, 1, 0, 1, 0], par: 5, budget: 7,
     hint: 'Wax resists the dye. Protect the cream, then dip Indigo (Q).',
-    seed: { stock: { indigo: 1, madder: 0, saffron: 0 }, fix: 3, market: 6 },
   },
   {
     id: 2, name: 'Plum for the Fair', customer: 'A fair-day sash with a cream heart',
     panels: 6, target: [1, 3, 0, 0, 3, 1], par: 6, budget: 8,
     hint: 'Plum is indigo over madder. The cream heart must never touch a vat.',
-    seed: { stock: { indigo: 1, madder: 1, saffron: 0 }, fix: 4, market: 7 },
   },
   {
     id: 3, name: 'The Saffron Steps', customer: 'A hearth cloth, warm at the centre',
     panels: 6, target: [2, 4, 6, 6, 4, 2], par: 7, budget: 9,
     hint: 'Saffron over madder makes orange. Strip (Space) clears every waxed panel at once.',
-    seed: { stock: { indigo: 0, madder: 1, saffron: 1 }, fix: 6, market: 8 },
   },
   {
     id: 4, name: 'The Green Heart', customer: 'A christening cloth, green at the heart',
     panels: 7, target: [0, 0, 7, 5, 7, 0, 0], par: 8, budget: 10,
-    hint: 'Green is indigo with saffron; walnut takes all three vats.',
-    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 3, market: 9 },
+    stock: { ...ONE_DIP_EACH },
+    hint: 'Green is indigo with saffron; walnut takes all three. One dip per vat — plan the wax first.',
   },
   {
     id: 5, name: 'Harvest Band', customer: 'A harvest-supper runner, gold at the edges',
-    panels: 7, target: [4, 4, 5, 7, 5, 4, 4], par: 9, budget: 11,
-    hint: 'Every vat earns its keep here — the walnut centre takes all three.',
-    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 7, market: 10 },
+    panels: 7, target: [4, 4, 5, 7, 5, 4, 4], par: 12, budget: 14,
+    mordant: true,
+    hint: 'Mordant (F) fixes pigment fast. Unfixed colour washes pale in the next vat.',
   },
   {
     id: 6, name: 'The Market Awning', customer: 'An awning strip for the market stall',
     panels: 7, target: [6, 5, 7, 0, 7, 5, 6], par: 10, budget: 12,
-    hint: 'One cream panel in a busy cloth — guard it from the first dip.',
-    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 6, market: 11 },
+    stock: { ...ONE_DIP_EACH }, deadline: 11,
+    hint: 'Market day: deliver by turn 11. Guard the cream heart from the first dip.',
   },
   {
     id: 7, name: 'Ember & Indigo', customer: 'A fireside hanging with one indigo heart',
-    panels: 7, target: [6, 4, 6, 1, 6, 4, 6], par: 11, budget: 13,
-    hint: 'Orange panels want madder and saffron — never indigo.',
-    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 7, market: 12 },
+    panels: 7, target: [6, 4, 6, 1, 6, 4, 6], par: 8, budget: 12,
+    stock: { ...ONE_DIP_EACH }, mordant: true,
+    hint: 'Orange wants madder and saffron, never indigo. Unfixed pigment washes pale — sometimes that is the craft.',
   },
   {
     id: 8, name: 'The Overdye Waltz', customer: 'Dance-hall bunting, no plain panels',
-    panels: 7, target: [3, 5, 6, 5, 6, 5, 3], par: 12, budget: 14,
-    hint: 'Every panel is two pigments deep. Stripping wax beats scraping panel by panel.',
-    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 7, market: 13 },
+    panels: 7, target: [3, 5, 6, 5, 6, 5, 3], par: 15, budget: 17,
+    stock: { ...ONE_DIP_EACH }, mordant: true,
+    hint: 'Every panel two pigments deep, every vat one dip. Vat order is everything.',
   },
   {
     id: 9, name: 'Garland for the Fair', customer: 'A garland cloth for the fair-day pole',
-    panels: 7, target: [1, 3, 4, 5, 4, 3, 1], par: 13, budget: 15,
-    hint: 'Indigo at the edges, green at the heart — mind which layers each panel carries.',
-    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 7, market: 14 },
+    panels: 7, target: [1, 3, 4, 5, 4, 3, 1], par: 12, budget: 14,
+    stock: { ...ONE_DIP_EACH }, mordant: true, deadline: 13,
+    hint: 'Indigo at the edges, green at the heart. The fair will not wait past turn 13.',
   },
   {
     id: 10, name: 'Crossed Threads', customer: 'A wedding cloth, plum crossed with saffron',
-    panels: 7, target: [3, 4, 1, 2, 1, 4, 3], par: 14, budget: 16,
-    hint: 'The single-pigment panels are the strict ones: one vat only, ever.',
-    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 7, market: 15 },
+    panels: 7, target: [3, 4, 1, 2, 1, 4, 3], par: 11, budget: 13,
+    stock: { ...ONE_DIP_EACH }, mordant: true, deadline: 12,
+    hint: 'Single-pigment panels are strict: one vat only, ever. Market day is turn 12.',
   },
   {
     id: 11, name: 'The Dyer’s Sampler', customer: 'Every vat on one cloth, for the shop window',
-    panels: 7, target: [1, 4, 5, 2, 5, 4, 1], par: 15, budget: 17,
-    hint: 'Green wants two vats; the madder heart wants only one.',
-    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 7, market: 16 },
+    panels: 7, target: [1, 4, 5, 2, 5, 4, 1], par: 12, budget: 14,
+    stock: { ...ONE_DIP_EACH }, mordant: true, deadline: 13,
+    hint: 'Green wants two vats; the madder heart one. Due at the window by turn 13.',
   },
   {
     id: 12, name: 'Madder & Indigo', customer: 'The guildhall banner — the master’s own cloth',
-    panels: 7, target: [2, 1, 4, 6, 4, 1, 2], par: 16, budget: 18,
-    hint: 'The master cloth. Every panel has exactly one right history.',
-    seed: { stock: { indigo: 1, madder: 1, saffron: 1 }, fix: 7, market: 17 },
+    panels: 7, target: [2, 1, 4, 6, 4, 1, 2], par: 13, budget: 15,
+    stock: { ...ONE_DIP_EACH }, mordant: true, deadline: 14,
+    hint: 'The master cloth — one right history per panel. The bell rings at turn 14.',
   },
 ];
 
@@ -145,6 +152,7 @@ export function createGame(level) {
     fixed: new Array(lv.panels).fill(0), // mordant-fixed pigment mask
     stock: lv.stock ? { ...lv.stock } : null, // dips left per vat
     dips: { indigo: 0, madder: 0, saffron: 0 },
+    baths: 0, // mordant baths taken
     turns: 0,
     status: 'playing', // 'playing' | 'won' | 'lost'
     failReason: null,
@@ -159,6 +167,7 @@ function clone(state) {
     fixed: state.fixed.slice(),
     stock: state.stock ? { ...state.stock } : null,
     dips: { ...state.dips },
+    baths: state.baths,
     turns: state.turns,
     status: state.status,
     failReason: state.failReason,
@@ -169,6 +178,18 @@ export function matchingPanels(state) {
   let n = 0;
   for (let i = 0; i < state.level.panels; i++) {
     if (state.colours[i] === state.level.target[i]) n++;
+  }
+  return n;
+}
+
+// Panels that count toward delivery: colour matched and, on a
+// mordant order, fixed fast.
+export function matchedAndFast(state) {
+  let n = 0;
+  for (let i = 0; i < state.level.panels; i++) {
+    if (state.colours[i] !== state.level.target[i]) continue;
+    if (state.level.mordant && state.fixed[i] !== state.colours[i]) continue;
+    n++;
   }
   return n;
 }
@@ -253,10 +274,12 @@ export function applyAction(state, action) {
     const unwaxed = [];
     for (let i = 0; i < lv.panels; i++) if (!state.wax[i]) unwaxed.push(i);
     if (unwaxed.length === 0) return denied(state, 'all-waxed');
+    // A dry vat names itself first: it is the binding constraint,
+    // even when every unwaxed panel also holds the pigment.
+    if (state.stock && state.stock[vat] <= 0) return denied(state, 'vat-dry');
     if (unwaxed.every((i) => (state.colours[i] & bit) !== 0)) {
       return denied(state, 'already-dyed');
     }
-    if (state.stock && state.stock[vat] <= 0) return denied(state, 'vat-dry');
     const next = clone(state);
     const dyed = [];
     const washed = [];
@@ -292,6 +315,7 @@ export function applyAction(state, action) {
     if (!anyUnfixed) return denied(state, 'nothing-to-fix');
     const next = clone(state);
     for (let i = 0; i < lv.panels; i++) next.fixed[i] = next.colours[i];
+    next.baths++;
     next.turns++;
     return finish(next, [{ type: 'mordant' }]);
   }
@@ -320,13 +344,22 @@ function finish(next, events) {
 // --- Solver -------------------------------------------------------------
 // Exact BFS over the public state (colours + wax + fixed + stock).
 // Prunes are dominance-safe, so par stays exact:
-//  - a panel holding pigment the target never asked for is dead
-//    (pigment never leaves, except mordant washout — prune off then);
+//  - a panel holding FIXED pigment the target never asked for is dead
+//    (fixed pigment never leaves; unfixed pigment can wash out on a
+//    later dip, so only the fixed excess prunes under mordant, and
+//    any excess prunes without it);
 //  - dip a vat only if some unwaxed panel still needs that pigment
-//    (off under mordant, where a dip can also wash a mistake out);
-//  - never unwax a finished panel (staying waxed dominates: dips only
-//    add pigment); strip only when ≥2 waxed panels still need dye
-//    (one panel is cheaper-or-equal by toggling it directly).
+//    or carries a wrong unfixed pigment this dip would wash out
+//    (otherwise the dip only harms: wrong pigment in, right pigment
+//    washed pale);
+//  - never unwax a finished panel (staying waxed dominates: dips
+//    only add pigment or wash unfixed pigment pale, and a mordant
+//    bath fixes through wax);
+//  - never mordant while any panel holds wrong pigment (the bath
+//    would fix the mistake in for good);
+//  - strip only when >=2 waxed panels still need dye or a washout
+//    (one panel is cheaper-or-equal by toggling it directly, and
+//    the rest stay protected).
 export function solveLevel(level, maxDepth = 40) {
   const start = createGame(level);
   if (isWon(start)) return { par: 0, actions: [] };
@@ -339,28 +372,119 @@ export function solveLevel(level, maxDepth = 40) {
     if (s.stock) k += '|' + VATS.map((v) => s.stock[v]).join(',');
     return k;
   };
-  const seen = new Map([[keyOf(start), null]]);
-  let frontier = [{ state: start, path: [] }];
-  for (let depth = 1; depth <= maxDepth; depth++) {
-    const nextFrontier = [];
-    for (const { state, path } of frontier) {
-      for (const action of solverActions(state)) {
-        const res = applyAction(state, action);
-        if (!res.ok) continue;
-        const s = res.state;
-        if (s.status === 'lost') continue;
-        if (!s.level.mordant &&
-            s.colours.some((c, i) => (c & ~s.level.target[i]) !== 0)) continue;
-        const k = keyOf(s);
-        if (seen.has(k)) continue;
-        const p = path.concat([action]);
-        if (s.status === 'won') return { par: depth, actions: p };
-        seen.set(k, true);
-        nextFrontier.push({ state: s, path: p });
+  // A* with an admissible heuristic (never overestimates, so par
+  // stays exact): distinct vats still needed somewhere + mordant
+  // baths still owed (a panel taking k more layers over unfixed
+  // pigment owes a bath between layers and a final bath) + wax
+  // actions already forced (an unwaxed cream panel must be waxed
+  // before any further dip; waxed panels that still need dye must
+  // be unwaxed or stripped). Ties break toward deeper states.
+  const heuristic = (s) => {
+    const lv = s.level;
+    let neededBits = 0;
+    for (let i = 0; i < lv.panels; i++) {
+      neededBits |= lv.target[i] & ~s.colours[i];
+    }
+    let h = [1, 2, 4].filter((b) => neededBits & b).length;
+    if (lv.mordant) {
+      let baths = 0;
+      for (let i = 0; i < lv.panels; i++) {
+        const layers = [1, 2, 4].filter(
+          (b) => (lv.target[i] & ~s.colours[i]) & b).length;
+        // Only unfixed TARGET pigment forces a bath before the next
+        // layer (or a wash-and-redip, which costs the same total);
+        // wrong unfixed pigment simply washes out on the next dip.
+        const unfixedTarget =
+          (s.colours[i] & lv.target[i] & ~s.fixed[i]) !== 0;
+        const unfixed = (s.colours[i] & ~s.fixed[i]) !== 0;
+        baths = Math.max(baths,
+          layers + (unfixedTarget && layers > 0 ? 1 : 0),
+          unfixed ? 1 : 0);
+      }
+      h += baths;
+    }
+    if (neededBits !== 0) {
+      for (let i = 0; i < lv.panels; i++) {
+        if (!s.wax[i] && lv.target[i] === 0) h++; // cream must resist
+      }
+      if (s.wax.some((w, i) => w && s.colours[i] !== lv.target[i])) h++;
+    }
+    return h;
+  };
+  const parent = new Map([[keyOf(start), null]]);
+  const bestG = new Map([[keyOf(start), 0]]);
+  // Binary heap of [f, -g, key, state].
+  const heap = [[heuristic(start), 0, keyOf(start), start]];
+  const heapPush = (item) => {
+    heap.push(item);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const par = (i - 1) >> 1;
+      if (heap[par][0] < heap[i][0] ||
+          (heap[par][0] === heap[i][0] && heap[par][1] <= heap[i][1])) break;
+      [heap[par], heap[i]] = [heap[i], heap[par]];
+      i = par;
+    }
+  };
+  const heapPop = () => {
+    const top = heap[0];
+    const last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        let m = i;
+        for (const c of [2 * i + 1, 2 * i + 2]) {
+          if (c < heap.length && (heap[c][0] < heap[m][0] ||
+              (heap[c][0] === heap[m][0] && heap[c][1] < heap[m][1]))) m = c;
+        }
+        if (m === i) break;
+        [heap[m], heap[i]] = [heap[i], heap[m]];
+        i = m;
       }
     }
-    frontier = nextFrontier;
-    if (frontier.length === 0) break;
+    return top;
+  };
+  while (heap.length) {
+    const [, negG, key, state] = heapPop();
+    const g = -negG;
+    if (g !== bestG.get(key)) continue; // stale heap entry
+    if (g >= maxDepth) continue;
+    for (const action of solverActions(state)) {
+      const res = applyAction(state, action);
+      if (!res.ok) continue;
+      const s = res.state;
+      if (s.status === 'lost') continue;
+      const dead = s.level.mordant
+        ? s.fixed.some((f, i) => (f & ~s.level.target[i]) !== 0)
+        : s.colours.some((c, i) => (c & ~s.level.target[i]) !== 0);
+      if (dead) continue;
+      // A dry vat whose pigment some panel still needs is dead:
+      // that bit can only arrive by dipping that vat.
+      if (s.stock && VATS.some((vat) => s.stock[vat] <= 0 &&
+          s.colours.some((c, i) =>
+            (s.level.target[i] & PIGMENT_BIT[vat]) !== 0 &&
+            (c & PIGMENT_BIT[vat]) === 0))) continue;
+      const k = keyOf(s);
+      if (bestG.has(k) && bestG.get(k) <= g + 1) continue;
+      bestG.set(k, g + 1);
+      parent.set(k, { prev: key, action });
+      if (s.status === 'won') {
+        const actions = [];
+        for (let cur = k; parent.get(cur); cur = parent.get(cur).prev) {
+          actions.push(parent.get(cur).action);
+        }
+        actions.reverse();
+        return { par: g + 1, actions };
+      }
+      const f = g + 1 + heuristic(s);
+      // Winning on the deadline turn itself counts; past it (or
+      // past the budget) no route can still deliver.
+      const limit = Math.min(s.level.budget,
+        s.level.deadline != null ? s.level.deadline : Infinity);
+      if (f > limit) continue;
+      heapPush([f, -(g + 1), k, s]);
+    }
   }
   return { par: null, actions: null };
 }
@@ -369,26 +493,27 @@ function solverActions(state) {
   const lv = state.level;
   const acts = [];
   for (let i = 0; i < lv.panels; i++) {
-    if (state.wax[i]) {
-      // Unwax only a panel that still needs pigment (or, under
-      // mordant, one whose unfixed mistake a dip could wash out).
-      if (state.colours[i] !== lv.target[i] || lv.mordant) {
-        acts.push({ type: 'wax', panel: i });
-      }
-    } else {
-      acts.push({ type: 'wax', panel: i });
-    }
+    if (state.wax[i] && state.colours[i] === lv.target[i]) continue;
+    acts.push({ type: 'wax', panel: i });
   }
   for (const vat of VATS) {
     const bit = PIGMENT_BIT[vat];
-    const useful = lv.mordant || state.colours.some((c, i) =>
-      !state.wax[i] && (lv.target[i] & bit) !== 0 && (c & bit) === 0);
+    const useful = state.colours.some((c, i) => {
+      if (state.wax[i]) return false;
+      if ((lv.target[i] & bit) !== 0 && (c & bit) === 0) return true;
+      // A dip can also wash out a wrong unfixed pigment.
+      const wrongUnfixed = (c & ~lv.target[i]) & ~state.fixed[i] & ~bit;
+      return lv.mordant && wrongUnfixed !== 0;
+    });
     if (useful) acts.push({ type: 'dip', vat });
   }
   const waxedNeeding = state.wax.filter((w, i) =>
     w && state.colours[i] !== lv.target[i]).length;
   if (waxedNeeding >= 2) acts.push({ type: 'strip' });
-  if (lv.mordant) acts.push({ type: 'mordant' });
+  if (lv.mordant &&
+      !state.colours.some((c, i) => (c & ~lv.target[i]) !== 0)) {
+    acts.push({ type: 'mordant' });
+  }
   return acts;
 }
 

@@ -1,4 +1,4 @@
-/* Madder & Indigo v0.3.0 — the dyer's kit: cream order cards pinned
+/* Madder & Indigo v0.4.0 — the dyer's kit: cream order cards pinned
    with twine, clay-and-timber controls, indigo/madder/saffron vats.
    Everything player-facing is authored for this dyehouse. */
 :root {
@@ -241,3 +241,15 @@ body.contrast #hud-toast { border-color: var(--ink); }
   .panel { padding: 24px 20px 20px; }
   .panel button { min-width: 200px; }
 }
+
+/* --- M4 depth systems: market countdown, stock beads, mordant --- */
+#hud-market { font-size: .85rem; font-style: italic; color: #e8d5a8; margin-top: 2px; }
+#hud-market.low { color: #ffb59d; font-weight: bold; }
+.vat-stock { margin-left: 6px; font-size: .8rem; letter-spacing: .18em; opacity: .92; }
+button.vat.dry { filter: grayscale(.75) brightness(.72); }
+#btn-mordant {
+  background: linear-gradient(180deg, #e6dcc0, #c9b98f);
+  border-color: #7a6540; color: #3a2c18; font-weight: bold;
+  border-radius: 6px 6px 14px 14px;
+}
+#btn-mordant .vat-key { background: rgba(58,44,24,.14); border-color: rgba(58,44,24,.45); }

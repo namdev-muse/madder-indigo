@@ -20,6 +20,7 @@
   <div class="hud-center">
     <div id="hud-turns">Turns left 6</div>
     <div id="hud-turns-bar"><div id="hud-turns-fill"></div></div>
+    <div id="hud-market" class="hidden"></div>
   </div>
   <div class="hud-right">
     <div id="hud-score">Score 0</div>
@@ -35,6 +36,7 @@
     <button id="btn-vat-madder" class="vat vat-madder" type="button" aria-label="Dip the cloth in madder (W)">Madder <span class="vat-key">W</span></button>
     <button id="btn-vat-saffron" class="vat vat-saffron" type="button" aria-label="Dip the cloth in saffron (E)">Saffron <span class="vat-key">E</span></button>
   </div>
+  <button id="btn-mordant" class="hidden" type="button" aria-label="Mordant bath — fix the pigment fast (F)">Mordant bath <span class="vat-key">F</span></button>
   <button id="btn-strip" type="button" aria-label="Strip all wax (Space)">Strip wax <span class="vat-key">Space</span></button>
   <button id="btn-restart" type="button" aria-label="Restart the order (R)">Restart <span class="vat-key">R</span></button>
 </div>
@@ -51,7 +53,7 @@
       <button id="btn-settings" type="button">Settings</button>
     </div>
     <p id="menu-best" class="note"></p>
-    <p class="note menu-version">v0.3.0 · twelve orders in the book</p>
+    <p class="note menu-version">v0.4.0 · twelve orders in the book</p>
   </div>
 </div>
 
@@ -69,8 +71,8 @@
     <p>Tap a <strong>panel</strong> of the hanging cloth (or keys <strong>1–7</strong>) to paint on resist <strong>wax</strong>, or scrape it off — one turn either way. Dip the whole cloth in a <strong>vat</strong> — Indigo <strong>Q</strong>, Madder <strong>W</strong>, Saffron <strong>E</strong> — and every unwaxed panel takes that pigment, one turn. <strong>Strip wax</strong> (Space) clears every panel at once, one turn.</p>
     <p>Pigments layer: indigo over madder makes <strong>plum</strong>, indigo with saffron makes <strong>green</strong>, madder with saffron makes <strong>orange</strong>, and all three make <strong>walnut</strong>. Pigment never comes out — a panel dyed a colour the order never asked for means restarting (<strong>R</strong>), which is instant and free.</p>
     <p>Match every panel of the <strong>order card</strong> exactly within the turn budget. The card shows the pattern the customer wants — which panels to wax, and in what order to dip, is the dyer’s craft. Score rewards matched panels, finishing, and turns to spare; best score and rank are saved per order: <strong>S</strong> at par · <strong>A</strong> one over · <strong>B</strong> any other finish.</p>
-    <p>Sealed pages in the order book — <strong>?</strong> chips on each card — open in later orders. The figures are next season’s terms, not yet binding: <strong>dye stock</strong> is the dips each vat will hold (indigo·madder·saffron), <strong>fix</strong> the panels a mordant bath will have to set, <strong>market day</strong> the turn the commission must finish by.</p>
-    <p>Keyboard: 1–7 wax panels, Q/W/E dip, Space strips wax, R restarts, P pauses, M mutes. Touch: tap panels and vats.</p>
+    <p>Later orders bind the dyer’s terms, shown on the card’s chips. <strong>Dye stock</strong> (order 4): each vat holds a counted number of dips — a wasteful dip runs it dry. <strong>Mordant</strong> (order 5): pigment that is not fixed in a mordant bath (<strong>F</strong>) washes pale in the next vat, and the customer wants the colour fixed fast — a stitch-knot marks a fixed panel, a dashed ring an unfixed one. Sometimes the wash itself is the craft. <strong>Market day</strong> (order 6): the commission must be delivered by the deadline turn, whatever the budget says.</p>
+    <p>Keyboard: 1–7 wax panels, Q/W/E dip, F mordant bath, Space strips wax, R restarts, P pauses, M mutes. Touch: tap panels, vats and the mordant tub.</p>
     <button id="btn-howto-back" type="button">Back</button>
   </div>
 </div>

@@ -6,19 +6,20 @@ panels that must resist, dip the whole cloth in the indigo, madder
 and saffron vats, strip the wax — and match the card exactly before
 the turns run out. Pigments layer: indigo over madder is plum,
 indigo with saffron is green, madder with saffron is orange, and all
-three make walnut. Pigment never comes out, so the order you dip in
-— and what stays waxed — is the whole craft.
+three make walnut. Fixed pigment never comes out, so the order you
+dip in — and what stays waxed — is the whole craft.
 
-**Status: v0.3.0 (M3 feel & juice), live at
+**Status: v0.4.0 (M4 depth systems), live at
 https://namdev-muse.github.io/madder-indigo/** — twelve commissions
 in the order book, from First Stripes (par 5) to the guildhall
-banner Madder & Indigo (par 16). Repository:
-`namdev-muse/madder-indigo`.
+banner Madder & Indigo (par 13, all three depth systems binding).
+Repository: `namdev-muse/madder-indigo`.
 
 ![Menu over the live dyehouse](docs/screenshots/menu-1280x720.png)
 ![Dyeing order 1: cream panels waxed, indigo vat waiting](docs/screenshots/gameplay-1280x720.png)
 ![The twelve-order book](docs/screenshots/order-book-1280x720.png)
 ![Order 12, the master cloth, deep into the route](docs/screenshots/order12-master-1280x720.png)
+![Order 8, the Overdye Waltz: stock dry, mordant tub waiting](docs/screenshots/order8-waltz-1280x720.png)
 
 ## How to play
 
@@ -29,15 +30,23 @@ banner Madder & Indigo (par 16). Repository:
   takes that pigment, one turn.
 - **Strip wax** (Space) clears every panel at once, one turn.
 - Match every panel of the order card within the turn budget.
-  **R** restarts instantly; a panel dyed a colour the order never
-  asked for means a fresh cloth. **P** pauses, **M** mutes.
+  **R** restarts instantly. **P** pauses, **M** mutes.
+- Later orders bind the dyer's terms, one at a time: **dye stock**
+  (order 4 — each vat holds one dip; a wasteful dip runs it dry),
+  **mordant** (order 5 — unfixed pigment washes pale in the next
+  vat, **F** fixes it fast, and delivery needs colour matched *and*
+  fixed; sometimes the wash itself is the craft), and **market
+  day** (order 6 — deliver by the deadline turn, budget or no
+  budget). Orders 9–12 bind all three at once.
 - Score rewards matched panels, finishing, and turns to spare. Best
   score and S/A/B rank (S at par, A one over) are saved per order.
 
 The card shows the pattern the customer wants — which panels to wax
-and in what order to dip is never shown. Pars are certified by an
-exact BFS solver over the public game state: pars climb one turn
-per order, 5 → 16, budgets par + 2. Random-act (0/500 seeded
+and in what order to dip is never shown. Pars are certified by an exact A* solver over the public game
+state (colours + wax + fixed + stock): a sawtooth curve — 5, 6, 7,
+8 as the core and stock teach, 12 for the first mordant cloth, a
+generous 8 while the wash trick is learned, a 15-turn stock-and-
+mordant spike, then 12/11/12/13 with market day counting down. Random-act (0/500 seeded
 trials), always-dip, always-wax, always-strip, dip-one-vat and
 no-input bots are asserted to fail every one of the twelve orders.
 Each cloth is symmetric with its own motif; the saffron vat arrives

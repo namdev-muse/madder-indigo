@@ -1,12 +1,12 @@
-// Madder & Indigo v0.3.0 — a dyehouse pattern puzzle (Canvas 2D).
+// Madder & Indigo v0.4.0 — a dyehouse pattern puzzle (Canvas 2D).
 // Wax the panels that must resist, dip the cloth in indigo / madder /
 // saffron vats, strip the wax, and match the order card exactly
 // before the turns run out. Sim lives in physics.js (pure, solver-
 // certified pars); this file is rendering, input, audio and juice.
 import {
   VERSION, LEVELS, VATS, VAT_LABEL, VAT_KEY, COLOUR_NAME, COLOUR_HEX,
-  COLOUR_GLYPH, createGame, applyAction, matchingPanels, scoreFor,
-  rankFor,
+  COLOUR_GLYPH, createGame, applyAction, matchingPanels, matchedAndFast,
+  scoreFor, rankFor,
 } from './physics.js';
 
 const $ = (id) => document.getElementById(id);
@@ -39,8 +39,9 @@ let state = null; // physics state for the current order
 let levelIndex = 0;
 let hoverPanel = -1;
 let hoverVat = null;
+let hoverTub = false;
 let endTimer = 0;
-const feedback = { wax: 0, dip: 0, strip: 0, denied: 0, won: 0, lost: 0, restart: 0, start: 0, overdyed: 0, match: 0, unmatch: 0 };
+const feedback = { wax: 0, dip: 0, strip: 0, denied: 0, won: 0, lost: 0, restart: 0, start: 0, overdyed: 0, match: 0, unmatch: 0, mordant: 0, washed: 0 };
 // M3 feel state: dusk deepens as turns burn, the cloth carries sway
 // energy from every tug/dip/strip, vats steam harder right after a
 // dip (and wobble when a dip is denied), splash rings expand on dips.
@@ -129,6 +130,7 @@ const sfx = {
     // twice, no-wax ticks high, an unknown panel/vat knocks hollow.
     const pitch = {
       'all-waxed': 104, 'vat-dry': 92, 'already-dyed': 156, 'no-wax': 208,
+      'nothing-to-fix': 175,
       'unknown-panel': 98, 'unknown-vat': 98, 'order-over': 124,
     }[reason] || 138;
     tone(pitch, 0.2, { type: 'square', gain: 0.07, slideTo: pitch * 0.76 });
@@ -147,6 +149,17 @@ const sfx = {
     const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7];
     tone(scale[Math.min(scale.length - 1, Math.max(0, n - 1))], 0.34,
       { type: 'triangle', gain: 0.12 });
+  },
+  mordant() {
+    // Alum bath: a milky rinse arpeggio, settling low.
+    noiseBurst(0.4, { gain: 0.07, freq: 900, q: 0.4 });
+    [659.25, 587.33, 493.88].forEach((f, i) =>
+      tone(f, 0.34, { type: 'sine', gain: 0.11, delay: i * 0.09 }));
+  },
+  washed() {
+    // Pigment rinsing pale: a falling watery gliss.
+    tone(880, 0.34, { type: 'sine', gain: 0.09, slideTo: 440 });
+    noiseBurst(0.26, { gain: 0.06, freq: 2000, q: 0.5 });
   },
   restart() {
     noiseBurst(0.28, { gain: 0.1, freq: 1800, q: 0.35 });
@@ -237,13 +250,21 @@ function computeLayout() {
   const vatW = 128 * s, vatH = 96 * s;
   const vatGap = 34 * s;
   const vatsY = H - controlsH - vatH - 16 * s;
-  const vatsTotalW = vatW * 3 + vatGap * 2;
+  // The mordant tub stands at the end of the vat row on orders
+  // where the bath binds (M4); the row re-centres around it.
+  const hasTub = !!(state && state.level.mordant);
+  const tubW = hasTub ? 112 * s : 0;
+  const vatsTotalW = vatW * 3 + vatGap * 2 + (hasTub ? vatGap + tubW : 0);
+  const rowX = clothCx - vatsTotalW / 2;
   const vats = VATS.map((vat, i) => ({
     vat,
-    x: clothCx - vatsTotalW / 2 + i * (vatW + vatGap),
+    x: rowX + i * (vatW + vatGap),
     y: vatsY, w: vatW, h: vatH,
   }));
-  return { portrait, hudH, controlsH, s, card, cloth, vats, clothCx };
+  const tub = hasTub
+    ? { x: rowX + 3 * (vatW + vatGap), y: vatsY + 10 * s, w: tubW, h: vatH - 10 * s }
+    : null;
+  return { portrait, hudH, controlsH, s, card, cloth, vats, tub, clothCx };
 }
 
 // --- Drawing helpers ----------------------------------------------------
@@ -539,8 +560,10 @@ function drawOrderCard(t) {
     ctx.fillStyle = lv.target[i] === 0 ? '#5d4630' : 'rgba(253,243,221,0.95)';
     ctx.font = `bold ${17 * s}px Georgia, serif`;
     ctx.fillText(COLOUR_GLYPH[lv.target[i]], x + pw / 2, stripY + stripH / 2 + 6 * s);
-    // Matched dot: shows where the cloth IS, never what to do next.
-    if (state.colours[i] === lv.target[i] && state.turns > 0) {
+    // Matched dot: colour right and (on mordant orders) fixed fast.
+    // Shows where the cloth IS, never what to do next.
+    if (state.colours[i] === lv.target[i] && state.turns > 0 &&
+        (!lv.mordant || state.fixed[i] === state.colours[i])) {
       ctx.fillStyle = '#4a7a4e';
       ctx.beginPath();
       ctx.arc(x + pw / 2, stripY + stripH + 11 * s, 4.5 * s, 0, Math.PI * 2);
@@ -556,28 +579,38 @@ function drawOrderCard(t) {
     ctx.font = `italic ${15.5 * s}px Georgia, serif`;
     wrapText(lv.hint, card.w / 2, stripY + stripH + 62 * s, card.w - 40 * s, 21 * s, 3);
   }
-  // Sealed depth-system chips (M4 opens these pages): the seed
-  // figures for this order — stock dips (indigo·madder·saffron),
-  // panels a mordant bath would fix, market-day deadline turn.
-  const seed = lv.seed;
-  const chips = seed ? [
-    `? stock ${seed.stock.indigo}·${seed.stock.madder}·${seed.stock.saffron}`,
-    `? fix ×${seed.fix}`,
-    `? market ≤${seed.market}`,
-  ] : ['? dye stock', '? mordant', '? market day'];
+  // Depth-system chips (M4): live figures where the system binds
+  // on this order, a sealed "?" where its page has not opened yet.
+  const fixedCount = state.colours.filter(
+    (c, i) => c !== 0 && state.fixed[i] === c).length;
+  const dyedCount = state.colours.filter((c) => c !== 0).length;
+  const chips = [
+    lv.stock
+      ? { label: `stock ${state.stock.indigo}·${state.stock.madder}·${state.stock.saffron}`, live: true }
+      : { label: '? dye stock', live: false },
+    lv.mordant
+      ? { label: `fixed ${fixedCount}/${dyedCount}`, live: true }
+      : { label: '? mordant', live: false },
+    lv.deadline != null
+      ? { label: `market ≤${lv.deadline}`, live: true,
+          urgent: state.status === 'playing' && lv.deadline - state.turns <= 2 }
+      : { label: '? market day', live: false },
+  ];
   const chipY = card.h - 40 * s;
   const chipW = (card.w - 48 * s) / 3;
   ctx.font = `${11.5 * s}px Georgia, serif`;
-  chips.forEach((label, i) => {
+  chips.forEach((chip, i) => {
     const x = 16 * s + i * (chipW + 8 * s);
-    ctx.fillStyle = 'rgba(110,79,51,0.16)';
+    ctx.fillStyle = chip.urgent ? 'rgba(166,58,46,0.28)'
+      : chip.live ? 'rgba(46,74,122,0.16)' : 'rgba(110,79,51,0.16)';
     roundRect(x, chipY, chipW, 26 * s, 6 * s); ctx.fill();
-    ctx.strokeStyle = 'rgba(110,79,51,0.55)';
-    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = chip.urgent ? '#a63a2e'
+      : chip.live ? 'rgba(46,74,122,0.65)' : 'rgba(110,79,51,0.55)';
+    if (!chip.live) ctx.setLineDash([4, 3]);
     roundRect(x, chipY, chipW, 26 * s, 6 * s); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = '#5d4630';
-    ctx.fillText(label, x + chipW / 2, chipY + 17.5 * s);
+    ctx.fillStyle = chip.urgent ? '#6e2118' : '#5d4630';
+    ctx.fillText(chip.label, x + chipW / 2, chipY + 17.5 * s);
   });
   ctx.restore();
 }
@@ -711,6 +744,28 @@ function drawCloth(t) {
       ctx.fillStyle = colours[i] === 0 ? 'rgba(93,70,48,0.85)' : 'rgba(253,243,221,0.92)';
       ctx.font = `bold ${17 * s}px Georgia, serif`;
       ctx.fillText(COLOUR_GLYPH[colours[i]], pinX, h - 16 * s);
+      // Mordant state: a walnut stitch-knot where pigment is fixed
+      // fast, a hollow ring where it is still unfixed and would
+      // wash pale in the next vat.
+      if (state.level.mordant && colours[i] !== 0) {
+        const my = h - 38 * s;
+        if (state.fixed[i] === colours[i]) {
+          ctx.strokeStyle = 'rgba(253,243,221,0.95)';
+          ctx.lineWidth = 2.6 * s;
+          ctx.beginPath();
+          ctx.moveTo(pinX - 6 * s, my - 6 * s); ctx.lineTo(pinX + 6 * s, my + 6 * s);
+          ctx.moveTo(pinX + 6 * s, my - 6 * s); ctx.lineTo(pinX - 6 * s, my + 6 * s);
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = 'rgba(253,243,221,0.75)';
+          ctx.lineWidth = 2 * s;
+          ctx.setLineDash([3.5 * s, 3.5 * s]);
+          ctx.beginPath();
+          ctx.arc(pinX, my, 7 * s, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
     }
   }
   ctx.restore();
@@ -767,7 +822,10 @@ function drawVats(t) {
     ctx.beginPath();
     ctx.ellipse(v.x + v.w / 2, v.y + 14 * s, v.w / 2 - 2 * s, 15 * s, 0, 0, Math.PI * 2);
     ctx.fill();
-    const dyeHex = COLOUR_HEX[{ indigo: 1, madder: 2, saffron: 4 }[v.vat]];
+    const stockLeft = state && state.stock ? state.stock[v.vat] : null;
+    const dry = stockLeft !== null && stockLeft <= 0;
+    const dyeHex = dry ? '#8a7a63'
+      : COLOUR_HEX[{ indigo: 1, madder: 2, saffron: 4 }[v.vat]];
     const dye = ctx.createRadialGradient(
       v.x + v.w / 2, v.y + 12 * s, 4,
       v.x + v.w / 2, v.y + 14 * s, v.w / 2);
@@ -779,7 +837,7 @@ function drawVats(t) {
     ctx.fill();
     ctx.strokeStyle = 'rgba(253,243,221,0.4)';
     ctx.lineWidth = 1.8;
-    for (let r = 0; r < 2; r++) {
+    for (let r = 0; r < (dry ? 0 : 2); r++) {
       const rr = ((t * 0.35 + r * 0.5 + v.x * 0.001) % 1);
       ctx.globalAlpha = 0.5 * (1 - rr);
       ctx.beginPath();
@@ -797,9 +855,106 @@ function drawVats(t) {
     ctx.shadowColor = 'transparent';
     ctx.font = `${13 * s}px Georgia, serif`;
     ctx.fillStyle = 'rgba(253,243,221,0.85)';
-    ctx.fillText(`dip · ${VAT_KEY[v.vat]}`, v.x + v.w / 2, v.y + v.h * 0.82 + 19 * s);
+    ctx.fillText(dry ? 'run dry' : `dip · ${VAT_KEY[v.vat]}`,
+      v.x + v.w / 2, v.y + v.h * 0.82 + 19 * s);
+    // Stock pips on the rim: one bead per dip the vat still holds.
+    if (stockLeft !== null) {
+      const total = state.level.stock[v.vat];
+      for (let i = 0; i < total; i++) {
+        const px = v.x + v.w / 2 + (i - (total - 1) / 2) * 17 * s;
+        ctx.beginPath();
+        ctx.arc(px, v.y + 2 * s, 5.5 * s, 0, Math.PI * 2);
+        if (i < stockLeft) {
+          ctx.fillStyle = COLOUR_HEX[{ indigo: 1, madder: 2, saffron: 4 }[v.vat]];
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(253,243,221,0.9)';
+        } else {
+          ctx.strokeStyle = 'rgba(93,70,48,0.7)';
+        }
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+    }
     ctx.restore();
   }
+  if (layout.tub) drawTub(t);
+}
+
+function drawTub(t) {
+  // The mordant tub: a pale alum bath in a timber-bound bucket at
+  // the end of the vat row, milky surface, steam of its own.
+  const { tub, s } = layout;
+  const hover = hoverTub && screen === 'playing';
+  ctx.save();
+  ctx.translate(0, hover ? -5 * s : 0);
+  ctx.strokeStyle = `rgba(253,243,221,${hover ? 0.5 : 0.32})`;
+  ctx.lineWidth = 2.4 * s;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const sx = tub.x + tub.w * (0.28 + i * 0.22);
+    const phase = t * 1.5 + i * 2.4;
+    ctx.beginPath();
+    ctx.moveTo(sx, tub.y + 4 * s);
+    ctx.quadraticCurveTo(sx + Math.sin(phase) * 12 * s, tub.y - 24 * s,
+      sx + Math.sin(phase + 1.1) * 17 * s, tub.y - 44 * s);
+    ctx.stroke();
+  }
+  // Bucket staves
+  const body = ctx.createLinearGradient(tub.x, tub.y, tub.x + tub.w, tub.y);
+  body.addColorStop(0, '#7a5a38');
+  body.addColorStop(0.5, '#9a7648');
+  body.addColorStop(1, '#6b4c2c');
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.moveTo(tub.x + 4 * s, tub.y + 12 * s);
+  ctx.lineTo(tub.x + tub.w - 4 * s, tub.y + 12 * s);
+  ctx.lineTo(tub.x + tub.w * 0.86, tub.y + tub.h);
+  ctx.lineTo(tub.x + tub.w * 0.14, tub.y + tub.h);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(60,40,22,0.55)';
+  ctx.lineWidth = 1.6;
+  for (let i = 1; i < 5; i++) {
+    const fx = tub.x + (tub.w / 5) * i;
+    ctx.beginPath();
+    ctx.moveTo(fx, tub.y + 14 * s);
+    ctx.lineTo(tub.x + tub.w / 2 + (fx - tub.x - tub.w / 2) * 0.72, tub.y + tub.h);
+    ctx.stroke();
+  }
+  // Iron hoops
+  ctx.strokeStyle = '#4a4238';
+  ctx.lineWidth = 4.5 * s;
+  for (const fy of [0.3, 0.78]) {
+    const y = tub.y + tub.h * fy;
+    const inset = tub.w * 0.14 * fy;
+    ctx.beginPath();
+    ctx.moveTo(tub.x + 4 * s + inset, y);
+    ctx.lineTo(tub.x + tub.w - 4 * s - inset, y);
+    ctx.stroke();
+  }
+  // Milky alum surface
+  ctx.fillStyle = '#6e5638';
+  ctx.beginPath();
+  ctx.ellipse(tub.x + tub.w / 2, tub.y + 12 * s, tub.w / 2 - 2 * s, 13 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const milk = ctx.createRadialGradient(
+    tub.x + tub.w / 2, tub.y + 10 * s, 3,
+    tub.x + tub.w / 2, tub.y + 12 * s, tub.w / 2);
+  milk.addColorStop(0, '#f4ecd4');
+  milk.addColorStop(1, '#cfc09c');
+  ctx.fillStyle = milk;
+  ctx.beginPath();
+  ctx.ellipse(tub.x + tub.w / 2, tub.y + 12 * s, tub.w / 2 - 10 * s, 10 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fdf3dd';
+  ctx.font = `bold ${16.5 * s}px Georgia, serif`;
+  ctx.textAlign = 'center';
+  ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
+  ctx.fillText('Mordant', tub.x + tub.w / 2, tub.y + tub.h * 0.66);
+  ctx.shadowColor = 'transparent';
+  ctx.font = `${12.5 * s}px Georgia, serif`;
+  ctx.fillStyle = 'rgba(253,243,221,0.88)';
+  ctx.fillText('bath · F', tub.x + tub.w / 2, tub.y + tub.h * 0.66 + 18 * s);
+  ctx.restore();
 }
 
 function drawParticles(dt) {
@@ -986,7 +1141,11 @@ function buildOrderGrid() {
       `<span class="oc-meta">${lv.panels} panels · par ${lv.par} · budget ${lv.budget}` +
       (best ? ` · <span class="oc-best">best ${best.score} · rank ${best.rank}</span>` : '') +
       `</span>` +
-      (lv.seed ? `<span class="oc-seed">sealed: stock ${lv.seed.stock.indigo}·${lv.seed.stock.madder}·${lv.seed.stock.saffron} · fix ×${lv.seed.fix} · market ≤${lv.seed.market}</span>` : '');
+      `<span class="oc-seed">${[
+        lv.stock ? `stock ${lv.stock.indigo}·${lv.stock.madder}·${lv.stock.saffron}` : '? stock',
+        lv.mordant ? 'mordant' : '? mordant',
+        lv.deadline != null ? `market ≤${lv.deadline}` : '? market',
+      ].join(' · ')}</span>`;
     btn.addEventListener('click', () => { ensureAudio(); sfx.click(); startLevel(idx); });
     grid.appendChild(btn);
   });
@@ -1012,7 +1171,7 @@ function updateHud() {
   if (!state) return;
   const lv = state.level;
   const left = Math.max(0, lv.budget - state.turns);
-  const matched = matchingPanels(state);
+  const matched = matchedAndFast(state);
   const score = scoreFor(state);
   $('hud-order').textContent = `Order ${lv.id} — ${lv.name}`;
   const matchEl = $('hud-match');
@@ -1029,7 +1188,8 @@ function updateHud() {
     }
   }
   [...pips.children].forEach((bead, i) => {
-    const on = state.colours[i] === lv.target[i] && state.turns > 0;
+    const on = state.colours[i] === lv.target[i] && state.turns > 0 &&
+      (!lv.mordant || state.fixed[i] === state.colours[i]);
     if (on && !bead.classList.contains('on')) popHud(bead);
     bead.classList.toggle('on', on);
   });
@@ -1045,12 +1205,31 @@ function updateHud() {
   if (hudCache.score !== null && hudCache.score !== score && hudCache.level === lv.id) popHud(scoreEl);
   hudCache.turns = left; hudCache.match = matched;
   hudCache.score = score; hudCache.level = lv.id;
+  // Market-day countdown + live stock on the vat buttons.
+  const market = $('hud-market');
+  if (lv.deadline != null) {
+    const inTurns = Math.max(0, lv.deadline - state.turns);
+    market.textContent = state.status === 'playing'
+      ? `Market day in ${inTurns}` : `Market day was turn ${lv.deadline}`;
+    market.classList.toggle('low', inTurns <= 2 && state.status === 'playing');
+    market.classList.remove('hidden');
+  } else {
+    market.classList.add('hidden');
+  }
+  for (const vat of VATS) {
+    const btn = $(`btn-vat-${vat}`);
+    const leftStock = state.stock ? state.stock[vat] : null;
+    btn.innerHTML = `${VAT_LABEL[vat]} <span class="vat-key">${{ indigo: 'Q', madder: 'W', saffron: 'E' }[vat]}</span>` +
+      (leftStock !== null ? ` <span class="vat-stock">${leftStock > 0 ? '●'.repeat(leftStock) : 'dry'}</span>` : '');
+    btn.classList.toggle('dry', leftStock !== null && leftStock <= 0);
+  }
+  $('btn-mordant').classList.toggle('hidden', !lv.mordant);
 }
 
 function startLevel(idx) {
   levelIndex = Math.max(0, Math.min(LEVELS.length - 1, idx));
   state = createGame(LEVELS[levelIndex]);
-  hoverPanel = -1; hoverVat = null;
+  hoverPanel = -1; hoverVat = null; hoverTub = false;
   bloom.clear();
   flourish = 0; flinch = 0;
   dusk = 0; swayEnergy = 0.35; dipBob = 0;
@@ -1073,7 +1252,9 @@ function act(action) {
   if (!state || screen !== 'playing') return { ok: false, reason: 'not-playing' };
   ensureAudio();
   const before = state;
-  const matchedBefore = before.colours.map((c, i) => c === before.level.target[i]);
+  const fastOf = (st, i) => st.colours[i] === st.level.target[i] &&
+    (!st.level.mordant || st.fixed[i] === st.colours[i]);
+  const matchedBefore = before.colours.map((_, i) => fastOf(before, i));
   const overBefore = new Set(before.colours
     .map((c, i) => ((c & ~before.level.target[i]) !== 0 ? i : -1)).filter((i) => i >= 0));
   const res = applyAction(state, action);
@@ -1086,7 +1267,9 @@ function act(action) {
       vatWobble[action.vat] = 1;
       steamBoost[action.vat] = Math.max(steamBoost[action.vat], 0.3);
     }
-    toast(res.message, 'denial');
+    toast(res.reason === 'vat-dry' && action.vat
+      ? `The ${VAT_LABEL[action.vat]} vat has run dry — no dips left in it.`
+      : res.message, 'denial');
     return res;
   }
   state = res.state;
@@ -1135,10 +1318,23 @@ function act(action) {
           });
         }
       }
+      if (ev.washed && ev.washed.length) {
+        feedback.washed += ev.washed.length;
+        sfx.washed();
+        for (const i of ev.washed) {
+          const c = panelCenter(i);
+          burst(c.x, c.y, '#e8dcc0', 10, 90, 3.2, 380);
+          floaters.push({ text: 'washed pale', x: c.x, y: c.y - layout.cloth.h * 0.3, life: 1.1, colour: '#f4ecd4', size: 17 * layout.s });
+        }
+      }
       const over = state.colours
         .map((c, i) => ((c & ~state.level.target[i]) !== 0 ? i : -1))
         .filter((i) => i >= 0);
-      const newlyOver = over.filter((i) => !overBefore.has(i));
+      // Washable wrong pigment (unfixed, mordant order) is craft,
+      // not disaster: only permanent overdye fires the alarm.
+      const newlyOver = over.filter((i) => !overBefore.has(i) &&
+        !(state.level.mordant &&
+          ((state.colours[i] & ~state.level.target[i]) & ~state.fixed[i]) !== 0));
       if (newlyOver.length) {
         feedback.overdyed++;
         sfx.overdyed();
@@ -1150,9 +1346,21 @@ function act(action) {
         }
       }
       if (state.status === 'playing' && over.length) {
-        toast(`Panel ${over[0] + 1} now holds a colour the order never asked for — R for a fresh cloth.`, 'denial');
+        const i = over[0];
+        const washable = state.level.mordant &&
+          ((state.colours[i] & ~state.level.target[i]) & ~state.fixed[i]) !== 0;
+        toast(washable
+          ? `Panel ${i + 1} holds unfixed colour the order never asked for — the next dip can wash it pale.`
+          : `Panel ${i + 1} now holds a colour the order never asked for — R for a fresh cloth.`,
+          washable ? '' : 'denial');
+      } else if (state.status === 'playing' && ev.washed && ev.washed.length) {
+        toast(`Dipped in ${VAT_LABEL[ev.vat]} — unfixed pigment washed pale off ${ev.washed.length} panel${ev.washed.length > 1 ? 's' : ''}.`);
       } else if (state.status === 'playing') {
-        toast(`Dipped in ${VAT_LABEL[ev.vat]} — ${matchingPanels(state)} of ${state.level.panels} panels match.`);
+        const colourMatched = matchingPanels(state);
+        const fast = matchedAndFast(state);
+        toast(state.level.mordant && colourMatched > fast
+          ? `Dipped in ${VAT_LABEL[ev.vat]} — colours match on ${colourMatched} panels; mordant (F) fixes them fast.`
+          : `Dipped in ${VAT_LABEL[ev.vat]} — ${fast} of ${state.level.panels} panels match.`);
       }
     } else if (ev.type === 'strip') {
       feedback.strip++;
@@ -1164,6 +1372,21 @@ function act(action) {
       }
       floaters.push({ text: 'wax stripped', x: layout.clothCx, y: layout.cloth.y + 24 * layout.s, life: 1, colour: '#f4d488', size: 18 * layout.s });
       toast('All wax stripped — the whole cloth will take the next dip.');
+    } else if (ev.type === 'mordant') {
+      feedback.mordant++;
+      sfx.mordant();
+      swayEnergy = Math.min(1, swayEnergy + 0.4);
+      dipBob = 1;
+      for (let i = 0; i < state.level.panels; i++) {
+        if (state.colours[i] === 0) continue;
+        const c = panelCenter(i);
+        burst(c.x, c.y, '#f4ecd4', 8, 80, 3.2, 300);
+        bloom.set(i, Math.max(bloom.get(i) || 0, 0.55));
+      }
+      floaters.push({ text: 'fixed fast', x: layout.clothCx, y: layout.cloth.y + 24 * layout.s, life: 1.1, colour: '#f4ecd4', size: 19 * layout.s });
+      if (state.status === 'playing') {
+        toast(`Mordant bath — the pigment is fixed fast. ${matchedAndFast(state)} of ${state.level.panels} panels ready.`);
+      }
     } else if (ev.type === 'won') {
       feedback.won++;
       flourish = 1;
@@ -1183,22 +1406,24 @@ function act(action) {
       feedback.lost++;
       sfx.lost();
       trauma = Math.max(trauma, 0.3);
-      toast('Out of turns — the customer takes their custom elsewhere.', 'denial');
+      toast(ev.reason === 'market-day'
+        ? 'Market day came and the cloth was not ready — the commission is lost.'
+        : 'Out of turns — the customer takes their custom elsewhere.', 'denial');
       finishOrder(false);
     }
   }
   // Panels that newly match the card sparkle and chime up the scale;
   // panels a dip knocked out of match are counted for the log.
   const newlyMatched = state.colours
-    .map((c, i) => (c === state.level.target[i] && !matchedBefore[i] ? i : -1))
+    .map((_, i) => (fastOf(state, i) && !matchedBefore[i] ? i : -1))
     .filter((i) => i >= 0);
   const newlyUnmatched = state.colours
-    .map((c, i) => (c !== state.level.target[i] && matchedBefore[i] ? i : -1))
+    .map((_, i) => (!fastOf(state, i) && matchedBefore[i] ? i : -1))
     .filter((i) => i >= 0);
   if (newlyUnmatched.length) feedback.unmatch += newlyUnmatched.length;
   if (newlyMatched.length && state.status === 'playing') {
     feedback.match += newlyMatched.length;
-    sfx.match(matchingPanels(state));
+    sfx.match(matchedAndFast(state));
     for (const i of newlyMatched) {
       const c = panelCenter(i);
       burst(c.x, c.y - layout.cloth.h * 0.18, '#a8c69a', 12, 110, 3.4, 300);
@@ -1233,14 +1458,18 @@ function finishOrder(won) {
       $('complete-score').textContent = `Score ${scoreFor(state)}`;
       $('complete-detail').textContent =
         `Dyed in ${state.turns} turns (par ${lv.par}, budget ${lv.budget}) · ` +
-        `${state.dips.indigo} indigo, ${state.dips.madder} madder, ${state.dips.saffron} saffron dips.`;
+        `${state.dips.indigo} indigo, ${state.dips.madder} madder, ${state.dips.saffron} saffron dips` +
+        (lv.mordant ? `, ${state.baths} mordant bath${state.baths === 1 ? '' : 's'}.` : '.');
       $('btn-next').textContent = levelIndex + 1 < LEVELS.length ? 'Next order' : 'Back to the order book';
       showScreen('complete');
     } else {
-      $('gameover-title').textContent = 'Out of turns';
+      const market = state.failReason === 'market-day';
+      $('gameover-title').textContent = market ? 'Market day came' : 'Out of turns';
       $('gameover-detail').textContent =
-        `${matchingPanels(state)} of ${state.level.panels} panels matched the card. ` +
-        'Wax is cheap and cloth is plentiful — plan the dip order, then go.';
+        `${matchedAndFast(state)} of ${state.level.panels} panels were ready for the card. ` +
+        (market
+          ? 'The commission had to be delivered by market day — the economical route, not the leisurely one.'
+          : 'Wax is cheap and cloth is plentiful — plan the dip order, then go.');
       showScreen('gameover');
     }
   }, 1150);
@@ -1280,17 +1509,24 @@ function vatAt(x, y) {
   }
   return null;
 }
+function tubAt(x, y) {
+  const tub = layout.tub;
+  return !!tub && x >= tub.x - 8 && x <= tub.x + tub.w + 8 &&
+    y >= tub.y - 30 && y <= tub.y + tub.h + 8;
+}
 canvas.addEventListener('pointermove', (ev) => {
   if (screen !== 'playing') return;
   const { x, y } = canvasPos(ev);
   hoverPanel = panelAt(x, y);
   hoverVat = vatAt(x, y);
-  canvas.style.cursor = (hoverPanel >= 0 || hoverVat) ? 'pointer' : 'default';
+  hoverTub = tubAt(x, y);
+  canvas.style.cursor = (hoverPanel >= 0 || hoverVat || hoverTub) ? 'pointer' : 'default';
 });
 canvas.addEventListener('pointerdown', (ev) => {
   ensureAudio();
   if (screen !== 'playing') return;
   const { x, y } = canvasPos(ev);
+  if (tubAt(x, y)) { act({ type: 'mordant' }); return; }
   const vat = vatAt(x, y);
   if (vat) { act({ type: 'dip', vat }); return; }
   const panel = panelAt(x, y);
@@ -1308,6 +1544,7 @@ window.addEventListener('keydown', (ev) => {
     } else if (key === 'q') act({ type: 'dip', vat: 'indigo' });
     else if (key === 'w') act({ type: 'dip', vat: 'madder' });
     else if (key === 'e') act({ type: 'dip', vat: 'saffron' });
+    else if (key === 'f') act({ type: 'mordant' });
     else if (key === ' ') { ev.preventDefault(); act({ type: 'strip' }); }
     else if (key === 'r') restart();
     else if (key === 'p' || key === 'escape') showScreen('pause');
@@ -1349,6 +1586,7 @@ wire('btn-quit', () => { sfx.click(); state = null; showScreen('menu'); });
 wire('btn-restart', () => restart());
 wire('btn-mute', () => toggleMute());
 wire('btn-strip', () => act({ type: 'strip' }));
+wire('btn-mordant', () => act({ type: 'mordant' }));
 for (const vat of VATS) wire(`btn-vat-${vat}`, () => act({ type: 'dip', vat }));
 wire('btn-next', () => {
   sfx.click();
@@ -1412,7 +1650,14 @@ window.__madder = {
       colours: state ? state.colours.slice() : null,
       wax: state ? state.wax.slice() : null,
       target: state ? state.level.target.slice() : null,
-      matched: state ? matchingPanels(state) : null,
+      matched: state ? matchedAndFast(state) : null,
+      colourMatched: state ? matchingPanels(state) : null,
+      fixed: state ? state.fixed.slice() : null,
+      stock: state && state.stock ? { ...state.stock } : null,
+      mordant: state ? !!state.level.mordant : null,
+      deadline: state && state.level.deadline != null ? state.level.deadline : null,
+      baths: state ? state.baths : null,
+      failReason: state ? state.failReason : null,
       score: state ? scoreFor(state) : null,
       dips: state ? { ...state.dips } : null,
       unlocked: effectiveUnlocked(),
@@ -1430,6 +1675,7 @@ window.__madder = {
   wax(panel) { return act({ type: 'wax', panel }); },
   dip(vat) { return act({ type: 'dip', vat }); },
   strip() { return act({ type: 'strip' }); },
+  mordant() { return act({ type: 'mordant' }); },
   startLevel(id) { startLevel(id - 1); },
   restart() { restart(); },
   showScreen(name) { showScreen(name); },
