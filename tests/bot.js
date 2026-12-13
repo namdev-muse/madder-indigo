@@ -1,4 +1,4 @@
-// Madder & Indigo v0.5.0 — bot harness through the public sim inputs.
+// Madder & Indigo v1.0.0 — bot harness through the public sim inputs.
 // Solver bot must clear every order at exactly par; random-act,
 // always-dip, always-wax, always-strip, always-mordant and no-input
 // bots must fail every order (anti-slop gate: no flailing into a
