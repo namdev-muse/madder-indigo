@@ -1,5 +1,27 @@
 # Madder & Indigo — devlog
 
+## v1.0.0 — release (2026-12-13)
+
+The dyehouse opens its doors. Twelve commissions, from First
+Stripes (par 5) to the guildhall banner (par 13, dye stock,
+mordant and market day all binding at once), each par certified
+by an exact A* solver over the public game state and each order
+asserted unwinnable by random, always-dip, always-wax,
+always-strip, dip-one-vat and no-input bots (random 0/500 seeded
+trials per order). The M5 visual scorecard closed at 2.6 average
+with no category below 2, and the final live playthrough cleared
+orders at par for Rank S — so the release gate is met honestly,
+not by the calendar. This release changes no rule, par, budget or
+pixel of the playtested v0.5.0 build: version strings, README,
+screenshots and this entry only.
+
+Known snags, none game-breaking: panel numerals can hide behind
+the toast/bunting; stock beads on the vat rims are tiny (the card
+pill and "run dry" label carry the information); the market-day
+countdown is quiet, with no urgency escalation; every order
+scores a flat 1280 at par. Audio is asserted through test hooks,
+not verified by ear.
+
 ## v0.5.0 — M5 graphics & menu max-out (2026-12-13)
 
 A visual pass over the whole room; no rule, par or budget changed.
