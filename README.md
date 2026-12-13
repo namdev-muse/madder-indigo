@@ -9,7 +9,7 @@ indigo with saffron is green, madder with saffron is orange, and all
 three make walnut. Pigment never comes out, so the order you dip in
 — and what stays waxed — is the whole craft.
 
-**Status: v0.2.0 (M2 level craft), live at
+**Status: v0.3.0 (M3 feel & juice), live at
 https://namdev-muse.github.io/madder-indigo/** — twelve commissions
 in the order book, from First Stripes (par 5) to the guildhall
 banner Madder & Indigo (par 16). Repository:
@@ -59,9 +59,16 @@ Vanilla Canvas 2D, no build step, no dependencies at runtime.
 `Math.random`) with the solver; `game.js` renders the dyehouse
 (order cards pinned with twine, clay vats, hanging cloth with wax
 sheen and weave, window light, shelves of dye jars), generative Web
-Audio (vat glug, wax tap, completion chime, folk pad), and juice per
-event (dip splash + colour bloom, wax drips, denial flinch + named
-toast, win flourish). Desktop-first; portrait does not clip.
+Audio (each vat has its own dip voice — indigo deep, madder warm,
+saffron bright — wax tap/scrape, per-reason denial buzzes, a sour
+dyad when a panel is overdyed, a pentatonic chime as panels match,
+and a folk pad that lifts in pitch, voices and brightness as the
+cloth comes to match the card), and juice per event (dip splash
+rings + dye drips + colour bloom, steam plumes, cloth sway states,
+wax drips, denial flinch + vat wobble + named toast, matched pips
+and HUD number pops, the dyehouse light deepening into dusk with a
+lantern coming up as the turns burn, win flourish). Desktop-first;
+portrait does not clip.
 Accessibility: volume, screen-shake, music/SFX, flashing, large-text
 and high-contrast toggles.
 

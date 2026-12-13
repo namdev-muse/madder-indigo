@@ -1,4 +1,4 @@
-/* Madder & Indigo v0.2.0 — the dyer's kit: cream order cards pinned
+/* Madder & Indigo v0.3.0 — the dyer's kit: cream order cards pinned
    with twine, clay-and-timber controls, indigo/madder/saffron vats.
    Everything player-facing is authored for this dyehouse. */
 :root {
@@ -39,7 +39,17 @@ body.large-text { font-size: 20px; }
 .hud-left, .hud-right { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .hud-center { flex: 1; max-width: 420px; text-align: center; }
 #hud-order { font-size: 1.15rem; font-weight: bold; letter-spacing: .02em; white-space: nowrap; }
-#hud-match { font-size: .92rem; color: #e8d5a8; white-space: nowrap; }
+#hud-match { font-size: .92rem; color: #e8d5a8; white-space: nowrap; display: inline-block; }
+#hud-pips { display: inline-flex; gap: 4px; margin-left: 2px; vertical-align: middle; }
+#hud-pips .pip {
+  width: 10px; height: 10px; border-radius: 50%; display: inline-block;
+  border: 1.5px solid rgba(240,228,200,.65); background: rgba(240,228,200,.14);
+  transition: background .25s ease, border-color .25s ease;
+}
+#hud-pips .pip.on { background: #a8c69a; border-color: #cfe3bd; box-shadow: 0 0 6px rgba(168,198,154,.8); }
+@keyframes hud-pop { 0% { transform: scale(1); } 35% { transform: scale(1.22); } 100% { transform: scale(1); } }
+.pop { animation: hud-pop .32s ease; }
+#hud-turns, #hud-score { display: inline-block; }
 #hud-turns { font-size: 1.2rem; font-weight: bold; }
 #hud-turns.low { color: #ffb59d; }
 #hud-turns-bar {
@@ -50,8 +60,9 @@ body.large-text { font-size: 20px; }
 #hud-turns-fill {
   height: 100%; width: 100%; border-radius: 4px;
   background: linear-gradient(90deg, var(--saffron), #e8c26a);
-  transition: width .35s ease;
+  transition: width .35s ease, background .35s ease;
 }
+#hud-turns-fill.low { background: linear-gradient(90deg, var(--madder), #d96a4e); }
 #hud-score { font-size: 1.1rem; font-weight: bold; white-space: nowrap; }
 #hud-toast {
   position: fixed; top: 76px; left: 50%; transform: translateX(-50%);
@@ -60,6 +71,11 @@ body.large-text { font-size: 20px; }
   border: 2px solid var(--card-edge); border-radius: 3px 14px 3px 14px;
   padding: 9px 18px; font-size: 1.02rem; font-style: italic;
   box-shadow: 0 6px 18px rgba(0,0,0,.35);
+  animation: toast-in .28s cubic-bezier(.2,1.4,.4,1);
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(-10px) rotate(-.6deg); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) rotate(0); }
 }
 #hud-toast.denial { border-color: var(--madder); color: #6e2118; }
 #hud-toast.good { border-color: #4a7a4e; color: #2c4a2e; }
@@ -159,6 +175,14 @@ button.vat-saffron .vat-key { background: rgba(58,42,16,.16); border-color: rgba
 #complete-rank {
   font-size: 3rem; font-weight: bold; color: var(--madder);
   text-shadow: 2px 2px 0 rgba(217,164,65,.6); margin: 2px 0;
+  animation: rank-stamp .5s cubic-bezier(.2,1.6,.4,1) .15s both;
+}
+@keyframes rank-stamp {
+  from { opacity: 0; transform: scale(2.1) rotate(-7deg); }
+  to { opacity: 1; transform: scale(1) rotate(-2deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop, #hud-toast, #complete-rank, .panel { animation: none; }
 }
 #complete-score { font-size: 1.5rem; font-weight: bold; }
 
@@ -208,7 +232,7 @@ body.contrast #hud-toast { border-color: var(--ink); }
 @media (max-width: 760px) {
   #hud { height: 56px; padding: 4px 10px; gap: 8px; }
   #hud-order { font-size: 1rem; }
-  #hud-match { display: none; }
+  #hud-match, #hud-pips { display: none; }
   #hud-score { font-size: .95rem; }
   #hud-turns { font-size: 1rem; }
   #controls { height: 80px; gap: 8px; padding: 8px; flex-wrap: wrap; }

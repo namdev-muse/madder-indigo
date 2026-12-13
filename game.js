@@ -1,4 +1,4 @@
-// Madder & Indigo v0.2.0 — a dyehouse pattern puzzle (Canvas 2D).
+// Madder & Indigo v0.3.0 — a dyehouse pattern puzzle (Canvas 2D).
 // Wax the panels that must resist, dip the cloth in indigo / madder /
 // saffron vats, strip the wax, and match the order card exactly
 // before the turns run out. Sim lives in physics.js (pure, solver-
@@ -40,7 +40,18 @@ let levelIndex = 0;
 let hoverPanel = -1;
 let hoverVat = null;
 let endTimer = 0;
-const feedback = { wax: 0, dip: 0, strip: 0, denied: 0, won: 0, lost: 0, restart: 0, start: 0 };
+const feedback = { wax: 0, dip: 0, strip: 0, denied: 0, won: 0, lost: 0, restart: 0, start: 0, overdyed: 0, match: 0, unmatch: 0 };
+// M3 feel state: dusk deepens as turns burn, the cloth carries sway
+// energy from every tug/dip/strip, vats steam harder right after a
+// dip (and wobble when a dip is denied), splash rings expand on dips.
+let dusk = 0; // smoothed 0..1 light-deepening
+let swayEnergy = 0;
+let dipBob = 0;
+const steamBoost = { indigo: 0, madder: 0, saffron: 0 };
+const vatWobble = { indigo: 0, madder: 0, saffron: 0 };
+const rings = [];
+const musicState = { lift: 0, voices: 3, chords: 0, matchedRatio: 0 };
+const matchedRatio = () => (state ? matchingPanels(state) / state.level.panels : 0);
 const bloom = new Map(); // panel -> 0..1 colour-bloom flash
 let flinch = 0; // denial flinch timer
 let flourish = 0; // win cloth flourish timer
@@ -100,40 +111,93 @@ function noiseBurst(dur, { gain = 0.15, freq = 1200, q = 0.8, delay = 0 } = {}) 
 const sfx = {
   waxOn() { tone(340, 0.09, { type: 'triangle', gain: 0.16, slideTo: 210 }); noiseBurst(0.05, { gain: 0.05, freq: 2400 }); },
   waxOff() { tone(520, 0.08, { type: 'triangle', gain: 0.13, slideTo: 760 }); noiseBurst(0.06, { gain: 0.06, freq: 3200 }); },
-  dip() {
-    tone(190, 0.42, { type: 'sine', gain: 0.3, slideTo: 62 });
-    tone(96, 0.5, { type: 'sine', gain: 0.22, slideTo: 48, delay: 0.05 });
+  dip(vat) {
+    // Each vat has its own voice: indigo deep, madder warm, saffron bright.
+    const base = { indigo: 148, madder: 196, saffron: 247 }[vat] || 190;
+    tone(base, 0.42, { type: 'sine', gain: 0.3, slideTo: base * 0.34 });
+    tone(base / 2, 0.5, { type: 'sine', gain: 0.22, slideTo: base / 4, delay: 0.05 });
     noiseBurst(0.3, { gain: 0.1, freq: 620, q: 0.5 });
     noiseBurst(0.16, { gain: 0.07, freq: 1500, delay: 0.14 });
+    tone(base * 3, 0.18, { type: 'triangle', gain: 0.05, delay: 0.1 });
   },
-  strip() { noiseBurst(0.34, { gain: 0.16, freq: 2600, q: 0.4 }); tone(440, 0.16, { type: 'triangle', gain: 0.08, slideTo: 660, delay: 0.08 }); },
-  denied() { tone(138, 0.2, { type: 'square', gain: 0.07, slideTo: 104 }); },
+  strip() {
+    noiseBurst(0.34, { gain: 0.16, freq: 2600, q: 0.4 });
+    [440, 554, 659].forEach((f, i) => tone(f, 0.16, { type: 'triangle', gain: 0.07, delay: 0.06 + i * 0.07 }));
+  },
+  denied(reason) {
+    // Denials sound like their reason: a dry/all-waxed vat thuds low
+    // twice, no-wax ticks high, an unknown panel/vat knocks hollow.
+    const pitch = {
+      'all-waxed': 104, 'vat-dry': 92, 'already-dyed': 156, 'no-wax': 208,
+      'unknown-panel': 98, 'unknown-vat': 98, 'order-over': 124,
+    }[reason] || 138;
+    tone(pitch, 0.2, { type: 'square', gain: 0.07, slideTo: pitch * 0.76 });
+    if (reason === 'all-waxed' || reason === 'vat-dry') {
+      tone(pitch * 0.9, 0.22, { type: 'square', gain: 0.06, slideTo: pitch * 0.68, delay: 0.14 });
+    }
+  },
+  overdyed() {
+    // A sour dyad: pigment went where the order never asked.
+    tone(233.1, 0.4, { type: 'triangle', gain: 0.13, slideTo: 220 });
+    tone(246.9, 0.4, { type: 'triangle', gain: 0.13, slideTo: 207.7, delay: 0.03 });
+    noiseBurst(0.18, { gain: 0.05, freq: 900, q: 0.6 });
+  },
+  match(n) {
+    // Pentatonic chime climbing with the matched count.
+    const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7];
+    tone(scale[Math.min(scale.length - 1, Math.max(0, n - 1))], 0.34,
+      { type: 'triangle', gain: 0.12 });
+  },
+  restart() {
+    noiseBurst(0.28, { gain: 0.1, freq: 1800, q: 0.35 });
+    tone(392, 0.22, { type: 'triangle', gain: 0.09, slideTo: 587, delay: 0.05 });
+  },
   won() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.55, { type: 'triangle', gain: 0.18, delay: i * 0.13 })); },
   lost() { [392, 329.63, 261.63].forEach((f, i) => tone(f, 0.5, { type: 'triangle', gain: 0.15, delay: i * 0.17 })); },
   click() { tone(660, 0.06, { type: 'triangle', gain: 0.08 }); },
 };
 function musicTick(now) {
+  // The pad lifts as the cloth comes to match the card: up to a major
+  // third of transpose, extra harmony voices at 1/3 and 2/3 matched,
+  // a brighter filter and plucked notes joining in. Menu idles at a
+  // gentle third of the lift so the room still hums.
+  const ratio = state && screen !== 'menu' ? matchedRatio() : 0.34;
+  musicState.matchedRatio = +ratio.toFixed(3);
+  musicState.lift = +(ratio * 4).toFixed(2); // semitones
+  musicState.voices = 3 + (ratio >= 0.34 ? 1 : 0) + (ratio >= 0.67 ? 1 : 0) + (ratio >= 0.99 ? 1 : 0);
   if (!audioCtx || !settings.music || muted) return;
   if (now < nextChordAt) return;
-  nextChordAt = now + 3.4;
-  // Slow folk pad: D major-ish dyer's hum, lifting a step each chord.
+  nextChordAt = now + (3.4 - ratio * 0.7);
+  musicState.chords++;
   const roots = [146.83, 174.61, 196.0, 164.81];
-  const root = roots[chordStep++ % roots.length];
-  for (const mult of [1, 1.5, 2]) {
+  const root = roots[chordStep++ % roots.length] * Math.pow(2, musicState.lift / 12);
+  const mults = [1, 1.5, 2];
+  if (ratio >= 0.34) mults.push(2.5);
+  if (ratio >= 0.67) mults.push(3);
+  if (ratio >= 0.99) mults.push(4);
+  for (const mult of mults) {
     const t0 = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const g = audioCtx.createGain();
     const filter = audioCtx.createBiquadFilter();
-    filter.type = 'lowpass'; filter.frequency.value = 720;
+    filter.type = 'lowpass'; filter.frequency.value = 650 + ratio * 1500;
     osc.type = 'triangle'; osc.frequency.value = root * mult;
     g.gain.setValueAtTime(0, t0);
-    g.gain.linearRampToValueAtTime(0.035, t0 + 0.9);
+    g.gain.linearRampToValueAtTime(0.03 + ratio * 0.013, t0 + 0.9);
     g.gain.linearRampToValueAtTime(0.0001, t0 + 3.6);
     osc.connect(filter).connect(g).connect(masterGain);
     osc.start(t0); osc.stop(t0 + 3.7);
   }
+  // Plucked dyer's hum over the pad, denser as more panels match.
+  if (ratio > 0) {
+    const plucks = 1 + Math.floor(ratio * 3);
+    const scale = [2, 2.25, 2.5, 3, 3.375, 4];
+    for (let i = 0; i < plucks; i++) {
+      tone(root * scale[(chordStep + i * 2) % scale.length], 0.5,
+        { type: 'triangle', gain: 0.045, delay: 0.4 + i * 0.55 });
+    }
+  }
 }
-
 // --- Layout -------------------------------------------------------------
 let W = 1280, H = 720, DPR = 1;
 let layout = null;
@@ -292,7 +356,7 @@ function drawWindow(t, s, portrait) {
   const ww = 168 * s, wh = 224 * s;
   // Light shaft
   const shaft = ctx.createLinearGradient(wx, wy, wx - 260 * s, wy + wh + 190 * s);
-  shaft.addColorStop(0, 'rgba(255,236,180,0.34)');
+  shaft.addColorStop(0, `rgba(255,236,180,${(0.34 * (1 - dusk * 0.78)).toFixed(3)})`);
   shaft.addColorStop(1, 'rgba(255,236,180,0)');
   ctx.fillStyle = shaft;
   ctx.beginPath();
@@ -308,7 +372,7 @@ function drawWindow(t, s, portrait) {
   sky.addColorStop(0, '#f4d488'); sky.addColorStop(0.6, '#eec27a'); sky.addColorStop(1, '#d99a5b');
   ctx.fillStyle = sky;
   ctx.fillRect(wx, wy, ww, wh);
-  ctx.fillStyle = 'rgba(255,250,220,0.9)';
+  ctx.fillStyle = `rgba(255,250,220,${(0.9 - dusk * 0.55).toFixed(3)})`;
   ctx.beginPath(); ctx.arc(wx + ww * 0.72, wy + wh * 0.3, 21 * s, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#8a5a3c';
   ctx.beginPath();
@@ -525,12 +589,18 @@ function drawCloth(t) {
   const wax = inGame ? state.wax : DEMO.map(() => false);
   const n = inGame ? state.level.panels : DEMO.length;
   const panelW = cloth.w / n;
-  const swayAmp = flourish > 0 ? 0.03 + flourish * 0.05 : 0.008;
-  const sway = Math.sin(t * 1.1) * swayAmp;
+  // Sway states: idle breath, tug/dip/strip energy, win flourish, and
+  // a taut near-stillness when the turns run low.
+  const lowTurns = inGame && state.status === 'playing' &&
+    state.level.budget - state.turns <= 2;
+  const swayAmp = (flourish > 0 ? 0.03 + flourish * 0.05 : 0.008) +
+    swayEnergy * 0.034 - (lowTurns ? 0.004 : 0);
+  const sway = Math.sin(t * (1.1 + swayEnergy * 1.7)) * Math.max(0.002, swayAmp);
   const flinchX = flinch > 0 ? Math.sin(t * 55) * 6 * s * flinch : 0;
+  const bobY = Math.sin(Math.min(1, dipBob) * Math.PI) * 11 * s;
 
   ctx.save();
-  ctx.translate(cloth.x + cloth.w / 2 + flinchX, cloth.y);
+  ctx.translate(cloth.x + cloth.w / 2 + flinchX, cloth.y + bobY);
   ctx.rotate(sway);
   ctx.translate(-cloth.w / 2, 0);
 
@@ -545,7 +615,7 @@ function drawCloth(t) {
   for (let i = 0; i < n; i++) {
     const x = i * panelW;
     const wave = Math.sin(t * 1.8 + i * 1.15) * 4 * s *
-      (flourish > 0 ? 1 + flourish * 2.2 : 1);
+      (1 + swayEnergy * 1.5 + (flourish > 0 ? flourish * 2.2 : 0));
     const h = cloth.h + wave;
     // Panel body with a gently waving hem
     ctx.beginPath();
@@ -651,18 +721,24 @@ function drawVats(t) {
   for (const v of vats) {
     const hover = hoverVat === v.vat && screen === 'playing';
     const lift = hover ? -5 * s : 0;
+    const boost = steamBoost[v.vat];
+    const wob = vatWobble[v.vat] > 0 ? Math.sin(t * 46) * 4 * s * vatWobble[v.vat] : 0;
     ctx.save();
-    ctx.translate(0, lift);
-    // Steam wisps
-    ctx.strokeStyle = 'rgba(253,243,221,0.5)';
-    ctx.lineWidth = 3 * s;
-    for (let i = 0; i < 3; i++) {
-      const sx = v.x + v.w * (0.3 + i * 0.2);
-      const phase = t * 1.6 + i * 2.1 + v.x;
+    ctx.translate(wob, lift);
+    // Steam states: idle wisps, a hover stir, and a tall plume in the
+    // seconds after this vat takes a dip.
+    const wisps = 3 + Math.round(boost * 5) + (hover ? 2 : 0);
+    ctx.strokeStyle = `rgba(253,243,221,${(0.3 + boost * 0.24 + (hover ? 0.12 : 0)).toFixed(3)})`;
+    ctx.lineWidth = (2.6 + boost * 1.5) * s;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < wisps; i++) {
+      const sx = v.x + v.w * (0.18 + (i / Math.max(1, wisps - 1)) * 0.64);
+      const phase = t * (1.6 + boost * 1.3) + i * 2.1 + v.x;
+      const tall = (42 + boost * 52 + (hover ? 10 : 0)) * s;
       ctx.beginPath();
       ctx.moveTo(sx, v.y + 6 * s);
-      ctx.quadraticCurveTo(sx + Math.sin(phase) * 9 * s, v.y - 20 * s,
-        sx + Math.sin(phase + 1.2) * 13 * s, v.y - 42 * s);
+      ctx.quadraticCurveTo(sx + Math.sin(phase) * 15 * s, v.y - tall * 0.48,
+        sx + Math.sin(phase + 1.2) * 21 * s, v.y - tall);
       ctx.stroke();
     }
     // Clay pot body
@@ -727,6 +803,19 @@ function drawVats(t) {
 }
 
 function drawParticles(dt) {
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i];
+    r.life -= dt * 1.9;
+    if (r.life <= 0) { rings.splice(i, 1); continue; }
+    const k = 1 - r.life;
+    ctx.globalAlpha = Math.max(0, r.life) * 0.75;
+    ctx.strokeStyle = r.colour;
+    ctx.lineWidth = 3.2 * (1 - k) + 0.8;
+    ctx.beginPath();
+    ctx.ellipse(r.x, r.y, 14 + k * r.max, 4 + k * r.max * 0.26, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.life -= dt;
@@ -749,7 +838,7 @@ function drawParticles(dt) {
     ctx.font = `bold ${f.size}px Georgia, serif`;
     ctx.textAlign = 'center';
     ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 5;
-    ctx.fillText(f.text, f.x, f.y);
+    ctx.fillText(f.text, Math.max(76, Math.min(W - 76, f.x)), f.y);
     ctx.shadowColor = 'transparent';
   }
   ctx.globalAlpha = 1;
@@ -790,11 +879,24 @@ function frame(nowMs) {
     const mag = trauma * trauma * 14 * (settings.shake / 100);
     ctx.translate((Math.random() * 2 - 1) * mag, (Math.random() * 2 - 1) * mag);
   }
+  // Light deepens as the turns burn; a delivered order lets the
+  // evening back in, a failed one leaves the room at full dusk.
+  const duskTarget = !state || screen === 'menu' ? 0
+    : state.status === 'won' ? Math.min(1, state.turns / state.level.budget) * 0.3
+    : state.status === 'lost' ? 1
+    : Math.min(1, state.turns / state.level.budget);
+  dusk += (duskTarget - dusk) * Math.min(1, dt * 1.6);
+  swayEnergy = Math.max(0, swayEnergy - dt * 0.55);
+  dipBob = Math.max(0, dipBob - dt * 1.5);
+  for (const vat of VATS) {
+    steamBoost[vat] = Math.max(0, steamBoost[vat] - dt * 0.34);
+    vatWobble[vat] = Math.max(0, vatWobble[vat] - dt * 2.6);
+  }
   drawDyehouse(t);
   if (screen !== 'menu' && state) drawOrderCard(t);
   drawCloth(t);
-  if (screen !== 'menu') drawVats(t);
-  else drawVats(t);
+  drawVats(t);
+  if (dusk > 0.015) drawDusk(t);
   drawParticles(dt);
   // Warm vignette
   const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.78);
@@ -802,6 +904,48 @@ function frame(nowMs) {
   vg.addColorStop(1, 'rgba(43,32,24,0.34)');
   ctx.fillStyle = vg;
   ctx.fillRect(-20, -20, W + 40, H + 40);
+}
+
+function drawDusk(t) {
+  const { s } = layout;
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, `rgba(66,42,74,${(dusk * 0.34).toFixed(3)})`);
+  grad.addColorStop(0.6, `rgba(88,48,52,${(dusk * 0.17).toFixed(3)})`);
+  grad.addColorStop(1, `rgba(34,28,54,${(dusk * 0.3).toFixed(3)})`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(-24, -24, W + 48, H + 48);
+  // The dyer's lantern comes up as the light goes: cord, clay shade,
+  // flickering warm pool over the bench end of the room.
+  const lx = W - 48 * s;
+  const ly = layout.hudH + (layout.portrait ? 42 : 74) * s;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, dusk * 1.8);
+  const flicker = 0.92 + Math.sin(t * 11) * 0.04 + Math.sin(t * 23.7) * 0.04;
+  const glow = ctx.createRadialGradient(lx, ly, 4, lx, ly, 230 * s);
+  glow.addColorStop(0, `rgba(255,196,106,${(dusk * 0.5 * flicker).toFixed(3)})`);
+  glow.addColorStop(1, 'rgba(255,196,106,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(lx - 240 * s, ly - 240 * s, 480 * s, 480 * s);
+  ctx.strokeStyle = 'rgba(51,38,26,0.85)';
+  ctx.lineWidth = 2.4 * s;
+  ctx.beginPath(); ctx.moveTo(lx, layout.hudH); ctx.lineTo(lx, ly - 22 * s); ctx.stroke();
+  ctx.fillStyle = '#6e3f28';
+  ctx.beginPath();
+  ctx.moveTo(lx - 20 * s, ly - 6 * s);
+  ctx.lineTo(lx + 20 * s, ly - 6 * s);
+  ctx.lineTo(lx + 11 * s, ly - 24 * s);
+  ctx.lineTo(lx - 11 * s, ly - 24 * s);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = `rgba(255,214,140,${(0.35 + dusk * 0.65).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.ellipse(lx, ly + 4 * s, 10 * s, 14 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(78,55,34,0.9)';
+  ctx.lineWidth = 2 * s;
+  ctx.beginPath();
+  ctx.ellipse(lx, ly + 4 * s, 13 * s, 17 * s, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 // --- UI flow ------------------------------------------------------------
@@ -858,17 +1002,49 @@ function toast(message, kind = '') {
   toastTimer = setTimeout(() => el.classList.add('hidden'), 4200);
 }
 
+const hudCache = { turns: null, match: null, score: null, level: null };
+function popHud(el) {
+  el.classList.remove('pop');
+  void el.offsetWidth; // restart the animation
+  el.classList.add('pop');
+}
 function updateHud() {
   if (!state) return;
   const lv = state.level;
   const left = Math.max(0, lv.budget - state.turns);
+  const matched = matchingPanels(state);
+  const score = scoreFor(state);
   $('hud-order').textContent = `Order ${lv.id} — ${lv.name}`;
-  $('hud-match').textContent = `Matched ${matchingPanels(state)}/${lv.panels}`;
+  const matchEl = $('hud-match');
+  matchEl.textContent = `Matched ${matched}/${lv.panels}`;
+  if (hudCache.match !== null && hudCache.match !== matched && hudCache.level === lv.id) popHud(matchEl);
+  // Matched pips: one bead per panel, filled as the cloth comes right.
+  const pips = $('hud-pips');
+  if (pips.childElementCount !== lv.panels) {
+    pips.innerHTML = '';
+    for (let i = 0; i < lv.panels; i++) {
+      const bead = document.createElement('span');
+      bead.className = 'pip';
+      pips.appendChild(bead);
+    }
+  }
+  [...pips.children].forEach((bead, i) => {
+    const on = state.colours[i] === lv.target[i] && state.turns > 0;
+    if (on && !bead.classList.contains('on')) popHud(bead);
+    bead.classList.toggle('on', on);
+  });
   const turnsEl = $('hud-turns');
   turnsEl.textContent = `Turns left ${left}`;
+  if (hudCache.turns !== null && hudCache.turns !== left && hudCache.level === lv.id) popHud(turnsEl);
   turnsEl.classList.toggle('low', left <= 2 && state.status === 'playing');
-  $('hud-turns-fill').style.width = `${(left / lv.budget) * 100}%`;
-  $('hud-score').textContent = `Score ${scoreFor(state)}`;
+  const fill = $('hud-turns-fill');
+  fill.style.width = `${(left / lv.budget) * 100}%`;
+  fill.classList.toggle('low', left <= 2 && state.status === 'playing');
+  const scoreEl = $('hud-score');
+  scoreEl.textContent = `Score ${score}`;
+  if (hudCache.score !== null && hudCache.score !== score && hudCache.level === lv.id) popHud(scoreEl);
+  hudCache.turns = left; hudCache.match = matched;
+  hudCache.score = score; hudCache.level = lv.id;
 }
 
 function startLevel(idx) {
@@ -877,6 +1053,9 @@ function startLevel(idx) {
   hoverPanel = -1; hoverVat = null;
   bloom.clear();
   flourish = 0; flinch = 0;
+  dusk = 0; swayEnergy = 0.35; dipBob = 0;
+  rings.length = 0; floaters.length = 0;
+  for (const vat of VATS) { steamBoost[vat] = 0; vatWobble[vat] = 0; }
   clearTimeout(endTimer);
   feedback.start++;
   showScreen('playing');
@@ -894,12 +1073,19 @@ function act(action) {
   if (!state || screen !== 'playing') return { ok: false, reason: 'not-playing' };
   ensureAudio();
   const before = state;
+  const matchedBefore = before.colours.map((c, i) => c === before.level.target[i]);
+  const overBefore = new Set(before.colours
+    .map((c, i) => ((c & ~before.level.target[i]) !== 0 ? i : -1)).filter((i) => i >= 0));
   const res = applyAction(state, action);
   if (!res.ok) {
     feedback.denied++;
     flinch = 1;
     trauma = Math.max(trauma, 0.18);
-    sfx.denied();
+    sfx.denied(res.reason);
+    if (action.type === 'dip' && steamBoost[action.vat] !== undefined) {
+      vatWobble[action.vat] = 1;
+      steamBoost[action.vat] = Math.max(steamBoost[action.vat], 0.3);
+    }
     toast(res.message, 'denial');
     return res;
   }
@@ -908,30 +1094,61 @@ function act(action) {
     if (ev.type === 'wax-on' || ev.type === 'wax-off') {
       feedback.wax++;
       const c = panelCenter(ev.panel);
+      swayEnergy = Math.min(1, swayEnergy + 0.28);
       if (ev.type === 'wax-on') {
         sfx.waxOn();
         burst(c.x, c.y - layout.cloth.h * 0.3, '#e8c46a', 10, 90, 3.4, 380);
+        floaters.push({ text: 'waxed', x: c.x, y: layout.cloth.y + 26 * layout.s, life: 0.9, colour: '#f4d488', size: 16 * layout.s });
         toast(`Panel ${ev.panel + 1} waxed — it will resist the next dip.`);
       } else {
         sfx.waxOff();
         burst(c.x, c.y, '#e8c46a', 8, 110, 3, 420);
+        floaters.push({ text: 'scraped', x: c.x, y: layout.cloth.y + 26 * layout.s, life: 0.9, colour: '#fdf3dd', size: 16 * layout.s });
         toast(`Wax scraped from panel ${ev.panel + 1}.`);
       }
     } else if (ev.type === 'dip') {
       feedback.dip++;
-      sfx.dip();
+      sfx.dip(ev.vat);
       trauma = Math.max(trauma, 0.22);
+      swayEnergy = Math.min(1, swayEnergy + 0.75);
+      dipBob = 1;
+      steamBoost[ev.vat] = 1;
       const vat = layout.vats.find((v) => v.vat === ev.vat);
       const dyeHex = COLOUR_HEX[{ indigo: 1, madder: 2, saffron: 4 }[ev.vat]];
-      if (vat) burst(vat.x + vat.w / 2, vat.y + 12, dyeHex, 34, 240, 4.4, 640);
+      if (vat) {
+        burst(vat.x + vat.w / 2, vat.y + 12, dyeHex, 34, 240, 4.4, 640);
+        rings.push({ x: vat.x + vat.w / 2, y: vat.y + 14 * layout.s, max: vat.w * 0.85, colour: dyeHex, life: 1 });
+        rings.push({ x: vat.x + vat.w / 2, y: vat.y + 14 * layout.s, max: vat.w * 0.55, colour: '#fdf3dd', life: 0.8 });
+      }
       for (const i of ev.dyed) {
         bloom.set(i, 1);
         const c = panelCenter(i);
         burst(c.x, layout.cloth.y + layout.cloth.h * 0.92, dyeHex, 7, 80, 3.6, 560);
+        // Dye drips off the hem of every panel that took pigment.
+        for (let d = 0; d < 4; d++) {
+          particles.push({
+            x: c.x + (Math.random() - 0.5) * layout.cloth.panelW * 0.7,
+            y: layout.cloth.y + layout.cloth.h * 0.98,
+            vx: (Math.random() - 0.5) * 24, vy: 30 + Math.random() * 60,
+            life: 0.7 + Math.random() * 0.5, maxLife: 1.2,
+            colour: dyeHex, size: 3.2, grav: 720,
+          });
+        }
       }
       const over = state.colours
         .map((c, i) => ((c & ~state.level.target[i]) !== 0 ? i : -1))
         .filter((i) => i >= 0);
+      const newlyOver = over.filter((i) => !overBefore.has(i));
+      if (newlyOver.length) {
+        feedback.overdyed++;
+        sfx.overdyed();
+        trauma = Math.max(trauma, 0.3);
+        for (const i of newlyOver) {
+          const c = panelCenter(i);
+          burst(c.x, c.y, '#6e2118', 16, 150, 4, 480);
+          floaters.push({ text: 'overdyed!', x: c.x, y: c.y - layout.cloth.h * 0.28, life: 1.3, colour: '#ffb59d', size: 21 * layout.s });
+        }
+      }
       if (state.status === 'playing' && over.length) {
         toast(`Panel ${over[0] + 1} now holds a colour the order never asked for — R for a fresh cloth.`, 'denial');
       } else if (state.status === 'playing') {
@@ -940,10 +1157,12 @@ function act(action) {
     } else if (ev.type === 'strip') {
       feedback.strip++;
       sfx.strip();
+      swayEnergy = Math.min(1, swayEnergy + 0.55);
       for (const i of ev.panels) {
         const c = panelCenter(i);
         burst(c.x, c.y, '#e8c46a', 6, 130, 3, 460);
       }
+      floaters.push({ text: 'wax stripped', x: layout.clothCx, y: layout.cloth.y + 24 * layout.s, life: 1, colour: '#f4d488', size: 18 * layout.s });
       toast('All wax stripped — the whole cloth will take the next dip.');
     } else if (ev.type === 'won') {
       feedback.won++;
@@ -967,6 +1186,26 @@ function act(action) {
       toast('Out of turns — the customer takes their custom elsewhere.', 'denial');
       finishOrder(false);
     }
+  }
+  // Panels that newly match the card sparkle and chime up the scale;
+  // panels a dip knocked out of match are counted for the log.
+  const newlyMatched = state.colours
+    .map((c, i) => (c === state.level.target[i] && !matchedBefore[i] ? i : -1))
+    .filter((i) => i >= 0);
+  const newlyUnmatched = state.colours
+    .map((c, i) => (c !== state.level.target[i] && matchedBefore[i] ? i : -1))
+    .filter((i) => i >= 0);
+  if (newlyUnmatched.length) feedback.unmatch += newlyUnmatched.length;
+  if (newlyMatched.length && state.status === 'playing') {
+    feedback.match += newlyMatched.length;
+    sfx.match(matchingPanels(state));
+    for (const i of newlyMatched) {
+      const c = panelCenter(i);
+      burst(c.x, c.y - layout.cloth.h * 0.18, '#a8c69a', 12, 110, 3.4, 300);
+      floaters.push({ text: '✓', x: c.x, y: layout.cloth.y + layout.cloth.h * 0.16, life: 1, colour: '#cfe3bd', size: 24 * layout.s });
+    }
+  } else if (newlyMatched.length) {
+    feedback.match += newlyMatched.length;
   }
   updateHud();
   return res;
@@ -1011,8 +1250,15 @@ function restart() {
   if (!state) return;
   feedback.restart++;
   ensureAudio();
-  sfx.click();
+  sfx.restart();
   startLevel(levelIndex);
+  swayEnergy = 0.85;
+  const { cloth } = layout;
+  for (let i = 0; i < 26; i++) {
+    burst(cloth.x + Math.random() * cloth.w, cloth.y + cloth.h * (0.2 + Math.random() * 0.6),
+      '#f0e4c8', 1, 120, 3.6, 260);
+  }
+  floaters.push({ text: 'fresh cloth', x: layout.clothCx, y: cloth.y + cloth.h * 0.3, life: 1.1, colour: '#fdf3dd', size: 22 * layout.s });
 }
 
 // --- Input --------------------------------------------------------------
@@ -1172,6 +1418,10 @@ window.__madder = {
       unlocked: effectiveUnlocked(),
       best: JSON.parse(JSON.stringify(save.best)),
       feedback: { ...feedback },
+      dusk: +dusk.toFixed(3),
+      sway: +swayEnergy.toFixed(3),
+      steam: { ...steamBoost },
+      music: { ...musicState },
       settings: { ...settings },
       fps,
     };
