@@ -1,4 +1,4 @@
-// Madder & Indigo v0.4.0 — capture the README / scorecard evidence
+// Madder & Indigo v0.5.0 — capture the README / scorecard evidence
 // set into docs/screenshots/: menu over the live dyehouse, the
 // 12-order book, active play at three sizes, order 2 plum, order 12
 // master cloth, a dip motion pair, complete and game-over states.

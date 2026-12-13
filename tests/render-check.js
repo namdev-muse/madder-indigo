@@ -1,4 +1,4 @@
-// Madder & Indigo v0.4.0 — headless render check: showpiece menu over
+// Madder & Indigo v0.5.0 — headless render check: showpiece menu over
 // the live dyehouse, order book / how-to / settings screens, a full
 // solver playthrough of order 1 through public inputs at par, named
 // denials with visible toast, keyboard play, canvas clicks, pause /
@@ -17,7 +17,7 @@ try {
   await game.goto();
   let inf = await info();
   check('menu screen over live dyehouse', inf.screen === 'menu', JSON.stringify(inf));
-  check('version is 0.4.0', inf.version === '0.4.0');
+  check('version is 0.5.0', inf.version === '0.5.0');
   const menuText = await page.locator('#menu').innerText();
   check('menu title is MADDER & INDIGO', /MADDER/.test(menuText) && /INDIGO/.test(menuText));
   check('primary action is Take up the wax pot',

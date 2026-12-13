@@ -1,4 +1,4 @@
-// Madder & Indigo v0.4.0 — tail check: deep links, settings
+// Madder & Indigo v0.5.0 — tail check: deep links, settings
 // persistence across reload, mute, and framing/overflow at
 // 1280x720 / 2560x1080 / 1080x2340 (no clipped HUD or controls,
 // cloth + order card + vats inside the viewport).
