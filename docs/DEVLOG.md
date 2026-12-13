@@ -1,5 +1,42 @@
 # Madder & Indigo — devlog
 
+## v0.5.0 — M5 graphics & menu max-out (2026-12-13)
+
+A visual pass over the whole room; no rule, par or budget changed.
+The empty beige band under the cloth is now timber wainscot — rail,
+stiles and inset panels — and the plaster carries rain streaks,
+speckle and hairline cracks. A framed woven sampler hangs where the
+wall has room (left wall on desktop, the open centre in portrait,
+the right margin on ultrawide): all eight colours as glyph diamonds
+inside vat-colour border stripes. Dye-plant bundles hang to dry by
+the order card and the left beam, the wall lantern is always hung
+at the bench end with its warm pool deepening as dusk comes on,
+and dust motes drift in the window light. Floorboards run in
+perspective with converging seams and grain; the rug gained a
+diamond motif field and end fringe.
+
+The hero cloth casts a soft shadow on the plaster, carries a woven
+diamond-and-dot motif in lighter thread (stronger on dyed panels),
+knotted hem fringe, selvedge stitching on both sides and a stitched
+top hem. Wax pools thicker along the panel edges and its drips are
+small teardrops now, not exclamation marks. The vats sit in ground
+shadows with clay speckle, an incised zigzag band between scored
+lines and dye stains dried down their bellies; a stirring ladle
+rests in the madder, and every vat (and the mordant tub) labels
+itself on a walnut plaque clear of the rug.
+
+The menu card is stitched like a cloth label — dashed inner border
+inside the ruled card — and carries an eight-colour swatch strip in
+a timber tray ("eight colours from three vats"), so the lower half
+is no longer blank. Buttons lift further on hover; order cards tilt
+as they lift. Two terminology snags from M4 are fixed: the HUD
+counts panels "Ready" (matched and fixed fast), and the order-card
+chip reads "fixed –" until something is dyed. Screenshots re-shot
+and eye-inspected at 1280x720, 2560x1080 and 1080x2340, including
+dusk and fail states; a shelf that vanished behind the new
+wainscot and a herb bundle crowding the lantern were caught from
+the captures and fixed.
+
 ## v0.4.0 — M4 depth systems (2026-12-13)
 
 The sealed pages open, one system at a time. **Dye stock** binds
