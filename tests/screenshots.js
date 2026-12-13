@@ -1,4 +1,4 @@
-// Madder & Indigo v0.3.0 — capture the README / scorecard evidence
+// Madder & Indigo v0.4.0 — capture the README / scorecard evidence
 // set into docs/screenshots/: menu over the live dyehouse, the
 // 12-order book, active play at three sizes, order 2 plum, order 12
 // master cloth, a dip motion pair, complete and game-over states.
@@ -63,9 +63,19 @@ async function snap(game, name) {
     const route12 = solveLevel(LEVELS[11]).actions;
     await page.evaluate((acts) => {
       for (const a of acts) window.__madder.act(a);
-    }, route12.slice(0, 12));
+    }, route12.slice(0, 9));
     await page.waitForTimeout(900);
     await snap(game, 'order12-master-1280x720.png');
+
+    // Order 8 stock+mordant spike, deep into the waltz (late-game).
+    await game.goto('?level=8&unlock=1');
+    await page.waitForTimeout(600);
+    const route8 = solveLevel(LEVELS[7]).actions;
+    await page.evaluate((acts) => {
+      for (const a of acts) window.__madder.act(a);
+    }, route8.slice(0, 10));
+    await page.waitForTimeout(900);
+    await snap(game, 'order8-waltz-1280x720.png');
 
     // Dusk state: six of seven turns burned, lantern up, light deep.
     await game.goto('?level=1&unlock=1');
@@ -102,7 +112,7 @@ for (const [w, h, label] of [[2560, 1080, '2560x1080'], [1080, 2340, '1080x2340'
     const route12 = solveLevel(LEVELS[11]).actions;
     await page.evaluate((acts) => {
       for (const a of acts) window.__madder.act(a);
-    }, route12.slice(0, 12));
+    }, route12.slice(0, 9));
     await page.waitForTimeout(900);
     await snap(game, `gameplay-${label}.png`);
     await game.goto();

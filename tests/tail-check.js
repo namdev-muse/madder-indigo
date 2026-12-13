@@ -1,4 +1,4 @@
-// Madder & Indigo v0.3.0 — tail check: deep links, settings
+// Madder & Indigo v0.4.0 — tail check: deep links, settings
 // persistence across reload, mute, and framing/overflow at
 // 1280x720 / 2560x1080 / 1080x2340 (no clipped HUD or controls,
 // cloth + order card + vats inside the viewport).
@@ -10,10 +10,10 @@ const { check, summary } = makeChecker('tail-check');
 async function framing(width, height, label) {
   const game = await launchGame({ width, height });
   try {
-    await game.goto('?level=3&unlock=1');
+    await game.goto('?level=12&unlock=1');
     const inf = await game.page.evaluate(() => window.__madder.info());
-    check(`${label}: order 3 playing via deep link`,
-      inf.screen === 'playing' && inf.level === 3);
+    check(`${label}: order 12 (all systems) playing via deep link`,
+      inf.screen === 'playing' && inf.level === 12 && inf.mordant === true);
     const geo = await game.page.evaluate(() => {
       const lay = window.__madder.layout();
       const hud = document.querySelector('#hud').getBoundingClientRect();
@@ -41,6 +41,10 @@ async function framing(width, height, label) {
       lay.vats.every((v) => v.x >= 0 && v.x + v.w <= geo.innerW &&
         v.y + v.h <= geo.controlsTop + 2),
       JSON.stringify(lay.vats));
+    check(`${label}: mordant tub inside viewport above controls`,
+      !!lay.tub && lay.tub.x >= 0 && lay.tub.x + lay.tub.w <= geo.innerW &&
+        lay.tub.y + lay.tub.h <= geo.controlsTop + 2,
+      JSON.stringify(lay.tub));
     check(`${label}: card and cloth do not overlap`,
       lay.card.x + lay.card.w <= lay.cloth.x + 2 ||
       lay.card.y + lay.card.h <= lay.cloth.y - 24,

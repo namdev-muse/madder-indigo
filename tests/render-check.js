@@ -1,4 +1,4 @@
-// Madder & Indigo v0.3.0 — headless render check: showpiece menu over
+// Madder & Indigo v0.4.0 — headless render check: showpiece menu over
 // the live dyehouse, order book / how-to / settings screens, a full
 // solver playthrough of order 1 through public inputs at par, named
 // denials with visible toast, keyboard play, canvas clicks, pause /
@@ -17,7 +17,7 @@ try {
   await game.goto();
   let inf = await info();
   check('menu screen over live dyehouse', inf.screen === 'menu', JSON.stringify(inf));
-  check('version is 0.3.0', inf.version === '0.3.0');
+  check('version is 0.4.0', inf.version === '0.4.0');
   const menuText = await page.locator('#menu').innerText();
   check('menu title is MADDER & INDIGO', /MADDER/.test(menuText) && /INDIGO/.test(menuText));
   check('primary action is Take up the wax pot',
@@ -52,8 +52,9 @@ try {
   check('how-to teaches wax/dip/strip + layering + win condition',
     /wax/i.test(howText) && /plum/.test(howText) && /walnut/.test(howText) &&
     /order card/.test(howText) && /Strip wax/.test(howText));
-  check('how-to names the sealed depth pages',
-    /dye stock/.test(howText) && /mordant/.test(howText) && /market day/.test(howText));
+  check('how-to teaches the binding depth systems',
+    /Dye stock/.test(howText) && /Mordant/.test(howText) &&
+    /Market day/.test(howText) && /washes pale/.test(howText));
   await page.click('#btn-howto-back');
   await page.waitForTimeout(300);
   await page.click('#btn-settings');
@@ -205,6 +206,69 @@ try {
   check('overdyed bundle fired once (sour dyad + floater + burst)',
     inf.feedback.overdyed === 1,
     JSON.stringify(inf.feedback));
+
+  // M4 systems through public inputs: stock dry denial (order 4),
+  // mordant bath + fixed win (order 5), market-day fail (order 6).
+  await game.goto('?level=4&unlock=1');
+  inf = await info();
+  check('order 4 binds dye stock (one dip per vat), no mordant button',
+    inf.level === 4 && inf.stock.indigo === 1 && inf.mordant === false &&
+    !(await page.locator('#btn-mordant').isVisible()),
+    JSON.stringify(inf.stock));
+  await page.evaluate(() => { window.__madder.dip('indigo'); });
+  await page.waitForTimeout(250);
+  await page.evaluate(() => { window.__madder.wax(3); });
+  await page.waitForTimeout(150);
+  const dryRes = await page.evaluate(() => window.__madder.dip('indigo'));
+  inf = await info();
+  check('re-dipping a dry vat is a named, free denial',
+    dryRes.ok === false && dryRes.reason === 'vat-dry' && inf.turns === 2 &&
+    /run dry/.test(await page.locator('#hud-toast').innerText()),
+    JSON.stringify(dryRes));
+
+  await game.goto('?level=5&unlock=1');
+  inf = await info();
+  check('order 5 binds mordant (tub + bath button present)',
+    inf.level === 5 && inf.mordant === true &&
+    await page.locator('#btn-mordant').isVisible() &&
+    await page.evaluate(() => !!window.__madder.layout().tub));
+  const route5 = solveLevel(LEVELS[4]).actions;
+  await page.evaluate((acts) => { for (const a of acts) window.__madder.act(a); }, route5);
+  await page.waitForTimeout(400);
+  inf = await info();
+  check('order 5 solver route wins at par 12, fixed fast, baths taken',
+    inf.status === 'won' && inf.turns === LEVELS[4].par && inf.baths >= 1 &&
+    inf.fixed.every((f, i) => f === inf.colours[i]) &&
+    inf.feedback.mordant >= 1,
+    JSON.stringify({ turns: inf.turns, baths: inf.baths, feedback: inf.feedback }));
+
+  await game.goto('?level=6&unlock=1');
+  inf = await info();
+  check('order 6 shows the market-day countdown',
+    inf.level === 6 && inf.deadline === 11 &&
+    /Market day in 11/.test(await page.locator('#hud-market').innerText()));
+  await page.evaluate(() => {
+    const h = window.__madder;
+    for (let i = 0; i < 11; i++) h.wax(0);
+  });
+  await page.waitForTimeout(400);
+  inf = await info();
+  check('market day fails the commission before the budget does',
+    inf.status === 'lost' && inf.failReason === 'market-day' && inf.turns === 11,
+    JSON.stringify({ status: inf.status, reason: inf.failReason, turns: inf.turns }));
+  await page.waitForTimeout(1300);
+  check('game-over screen names market day',
+    /Market day came/.test(await page.locator('#gameover-title').innerText()));
+
+  // Order 12: all three systems, solver route wins at par 13.
+  await game.goto('?level=12&unlock=1');
+  const route12 = solveLevel(LEVELS[11]).actions;
+  await page.evaluate((acts) => { for (const a of acts) window.__madder.act(a); }, route12);
+  await page.waitForTimeout(400);
+  inf = await info();
+  check('order 12 (stock+mordant+market) solver route wins at par 13',
+    inf.status === 'won' && inf.turns === LEVELS[11].par,
+    JSON.stringify({ status: inf.status, turns: inf.turns }));
 
   check('zero console errors', game.errors.length === 0, game.errors.join(' | '));
 } finally {

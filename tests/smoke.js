@@ -1,4 +1,4 @@
-// Madder & Indigo v0.3.0 — smoke tests for the pure sim (physics.js).
+// Madder & Indigo v0.4.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, VATS, PIGMENT_BIT, COLOUR_NAME, LEVELS, levelById,
@@ -13,7 +13,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Madder & Indigo ' + VERSION);
-check('version is 0.3.0', VERSION === '0.3.0', VERSION);
+check('version is 0.4.0', VERSION === '0.4.0', VERSION);
 check('vats are indigo/madder/saffron', VATS.join(',') === 'indigo,madder,saffron');
 check('pigment bits are 1/2/4',
   PIGMENT_BIT.indigo === 1 && PIGMENT_BIT.madder === 2 && PIGMENT_BIT.saffron === 4);
@@ -25,24 +25,26 @@ check('colour names cover all 8 masks',
 
 // --- Order data sanity ---------------------------------------------------
 check('12 orders defined (M2 level craft)', LEVELS.length === 12);
-check('par staircase strictly increasing 5..16 from order 1 (re-tuned M1 curve)',
-  LEVELS.every((lv, i) => lv.par === 5 + i),
+check('pars are the M4 solver-certified set (sawtooth: systems teach, spike, combine)',
+  JSON.stringify(LEVELS.map((l) => l.par)) ===
+    JSON.stringify([5, 6, 7, 8, 12, 10, 8, 15, 12, 11, 12, 13]),
   LEVELS.map((l) => l.par).join(','));
 check('order names are unique',
   new Set(LEVELS.map((l) => l.name)).size === LEVELS.length);
 for (const lv of LEVELS) {
   check(`order ${lv.id} ${lv.name}: target length = panels`,
     lv.target.length === lv.panels);
-  check(`order ${lv.id}: budget is par+1..par+2`,
-    lv.budget - lv.par >= 1 && lv.budget - lv.par <= 2,
+  check(`order ${lv.id}: budget is par+2 (order 7 par+4 while the wash trick is learned)`,
+    lv.budget - lv.par === (lv.id === 7 ? 4 : 2),
     `par ${lv.par} budget ${lv.budget}`);
-  check(`order ${lv.id}: no depth system enabled yet (sealed seed chips)`,
-    !lv.stock && !lv.mordant && lv.deadline == null);
-  check(`order ${lv.id}: seed figures planted (stock/fix/market)`,
-    lv.seed && lv.seed.market === lv.par + 1 &&
-    lv.seed.fix === lv.target.filter((c) => c !== 0).length &&
-    ['indigo', 'madder', 'saffron'].every((v) => Number.isInteger(lv.seed.stock[v])),
-    JSON.stringify(lv.seed));
+  if (lv.deadline != null) {
+    check(`order ${lv.id}: market deadline is par+1, tighter than budget`,
+      lv.deadline === lv.par + 1 && lv.deadline < lv.budget);
+  }
+  if (lv.stock) {
+    check(`order ${lv.id}: stock is one dip per vat`,
+      ['indigo', 'madder', 'saffron'].every((v) => lv.stock[v] === 1));
+  }
 }
 check('order 1 teaches one pigment with cream stripes',
   LEVELS[0].target.every((c) => c === 0 || c === 1) &&
@@ -54,6 +56,14 @@ check('order 3 introduces the saffron vat (madder/saffron/orange)',
   !LEVELS[2].target.some((c) => c & 1));
 check('order 4 introduces green + walnut',
   LEVELS[3].target.includes(5) && LEVELS[3].target.includes(7));
+check('systems teach one at a time then combine (stock O4, mordant O5, market O6, all O9-12)',
+  !LEVELS[0].stock && !LEVELS[0].mordant && LEVELS[0].deadline == null &&
+  LEVELS[3].stock && !LEVELS[3].mordant && LEVELS[3].deadline == null &&
+  !LEVELS[4].stock && LEVELS[4].mordant && LEVELS[4].deadline == null &&
+  LEVELS[5].stock && !LEVELS[5].mordant && LEVELS[5].deadline != null &&
+  LEVELS[6].stock && LEVELS[6].mordant && LEVELS[6].deadline == null &&
+  LEVELS[7].stock && LEVELS[7].mordant && LEVELS[7].deadline == null &&
+  LEVELS.slice(8).every((lv) => lv.stock && lv.mordant && lv.deadline != null));
 check('order 11 is the sampler (indigo/saffron/green/madder)',
   [1, 4, 5, 2].every((c) => LEVELS[10].target.includes(c)));
 check('every cloth is symmetric (folded-strip motif)',
@@ -179,12 +189,18 @@ for (const lv of LEVELS) {
   }
   check(`order ${lv.id} solver route replays through public inputs to a win at par`,
     allOk && s.status === 'won' && s.turns === lv.par);
-  check(`order ${lv.id} seed stock = dips on a par route (one wasteful dip runs dry at M4)`,
-    JSON.stringify(s.dips) === JSON.stringify(lv.seed.stock),
-    `route ${JSON.stringify(s.dips)} seed ${JSON.stringify(lv.seed.stock)}`);
+  if (lv.stock) {
+    check(`order ${lv.id} par route dips each vat at most its stock`,
+      ['indigo', 'madder', 'saffron'].every((v) => s.dips[v] <= lv.stock[v]),
+      JSON.stringify(s.dips));
+  }
+  if (lv.mordant) {
+    check(`order ${lv.id} par route ends fixed fast (baths taken: ${s.baths})`,
+      s.baths >= 1 && s.fixed.every((f, i) => f === s.colours[i]));
+  }
 }
 
-// --- Depth systems seeded (M4): defined + unit-tested, off at M1 ---------
+// --- Depth systems (M4): stock / mordant / market-day units -------------
 {
   // (a) Dye stock: dips limited per vat, wasteful dips run it dry.
   const lv = { id: 90, name: 'stock', panels: 2, target: [1, 0], par: 2, budget: 9,
@@ -235,6 +251,12 @@ for (const lv of LEVELS) {
   check('deadline turn fails the commission (market-day) despite budget left',
     d.status === 'lost' && d.failReason === 'market-day' && d.turns === 3);
   check('solver beats the deadline when possible', solveLevel(dlv).par === 2);
+  // Winning ON the deadline turn counts as delivered.
+  let w = createGame({ ...dlv, deadline: 2 });
+  w = applyAction(w, { type: 'wax', panel: 1 }).state;
+  w = applyAction(w, { type: 'dip', vat: 'indigo' }).state;
+  check('winning on the deadline turn itself delivers',
+    w.status === 'won' && w.turns === 2);
 }
 
 check('levelById finds orders and rejects unknowns',
